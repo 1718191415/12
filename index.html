@@ -1,1 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consulta de Estoque</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo">
+      <div>
+        <h1>Controle de Estoque</h1>
+        <p class="subtitulo">Consulta rápida de itens, quantidades e abertura de chamados</p>
+      </div>
+      <div class="acoes-topo">
+        <div id="linksUteis" class="links-uteis"></div>
+        <a id="btnWhatsappGeral" class="btn-whatsapp" href="#" target="_blank" rel="noopener">
+          WhatsApp Chamados
+        </a>
+      </div>
+    </div>
+  </header>
 
+  <main class="container">
+    <section class="resumo-grid" id="resumoCards"></section>
+
+    <section class="controles">
+      <input
+        type="search"
+        id="campoBusca"
+        class="input-busca"
+        placeholder="Buscar item pelo nome..."
+        aria-label="Buscar item"
+      />
+      <div class="filtros-status" id="filtrosStatus">
+        <button class="filtro-btn ativo" data-status="TODOS">Todos</button>
+        <button class="filtro-btn" data-status="OK">OK</button>
+        <button class="filtro-btn" data-status="BAIXO">Estoque Baixo</button>
+        <button class="filtro-btn" data-status="ZERADO">Zerado / Crítico</button>
+      </div>
+      <button id="btnAtualizar" class="btn-secundario" type="button">Atualizar agora</button>
+    </section>
+
+    <section id="gradeItens" class="grade-itens"></section>
+  </main>
+
+  <div id="modalMidia" class="modal oculto" aria-hidden="true">
+    <div class="modal-box">
+      <button id="fecharModal" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
+      <h2 id="modalTitulo"></h2>
+      <div id="modalConteudo" class="modal-conteudo"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
