@@ -1,12 +1,12 @@
 window.ESTOQUE_CONFIG = {
   // 1. Link CSV publicado da aba ESTOQUE
-  SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTy8HjRxBDPh7Z-83N7ZoQx-4sh2iohgacCKYv_XfhUD1rfx2Nt93ZHQjIqY8JIMfwXH7GWQ_aHxnh4/pub?gid=0&single=true&output=csv",
+  SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTy8HjRxBDPh7Z-83N7ZqoX-4sh2iohgacCKYv_XfhUD1rfx2Nt93ZHQjIqY8jIMfWXH7GWQ_aHxnh4/pub?gid=0&single=true&output=csv",
 
   // 2. Link CSV publicado da aba UMF (onde a coluna G tem as UMFs)
-  UMF_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTy8HjRxBDPh7Z-83N7ZoQx-4sh2iohgacCKYv_XfhUD1rfx2Nt93ZHQjIqY8JIMfwXH7GWQ_aHxnh4/pub?gid=833030700&single=true&output=csv",
+  UMF_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTy8HjRxBDPh7Z-83N7ZqoX-4sh2iohgacCKYv_XfhUD1rfx2Nt93ZHQjIqY8jIMfWXH7GWQ_aHxnh4/pub?gid=833030700&single=true&output=csv",
 
   // 3. URL do Apps Script (/exec)
-  CHAMADOS_API_URL: "https://script.google.com/macros/s/AKfycbyKsp6u5pGK2T_YiBowuuLZPigkRiJKU2yKa3GKQ-8sz7QcrQ7lesxmT-MbJluX40C03g/exec",
+  CHAMADOS_API_URL: "https://script.google.com/macros/s/AKfycbyKsp6u5pGK2T_YiBowuuLZPigkRiJKU2yKa3GKQ-8sz7QcrQ7lesxmT-MbJluX40CO3g/exec",
 
   // 4. WhatsApp corporativo
   WHATSAPP_NUMERO: "5591999999999",
