@@ -15,18 +15,17 @@ window.ESTOQUE_CONFIG = {
   // 5. Link de convite do grupo CHAMADOS no WhatsApp
   WHATSAPP_GRUPO_CHAMADOS_URL: "https://chat.whatsapp.com/D4SPuBeKLsAI75zZtQvQ9D",
 
-  // Aviso rápido exibido na tela inicial para os usuários
-  AVISO_OPERACAO: "Confira o saldo e a numeração/tamanho antes de abrir o chamado. Guarde o número do protocolo para acompanhar o andamento.",
+  // Aviso simples na tela principal
+  AVISO_OPERACAO: "Ao criar o chamado, aguarde o retorno ou consulte o número do protocolo para acompanhar o andamento.",
 
-  // Limite para estoque baixo e referência de barra cheia nos cards
+  // Limite para estoque baixo
   LIMITE_ESTOQUE_BAIXO: 5,
-  META_ESTOQUE_NORMAL: 25,
 
-  // Palavras-chave para separar os itens do estoque entre EPI e UNIFORME
-  PALAVRAS_UNIFORME: ["CAMISA", "CALCA", "CALÇA", "SOCIAL", "UNI ", "UNIFORME", "JALEC", "FARD"],
-  PALAVRAS_EPI: ["COLETE", "BOTA", "PERNEIRA", "LUVA", "OCULOS", "ÓCULOS", "CAPACETE", "PROTETOR", "MASCARA", "MÁSCARA", "KIT REPARO", "ANTENA"],
+  // Palavras-chave para separar os itens entre EPI e UNIFORME
+  PALAVRAS_UNIFORME: ["CAMISA", "CALCA", "CALÇA", "SOCIAL", "UNI", "UNIFORME", "JALEC", "FARD", "CAMISETA", "BERMUDA", "SAPATO"],
+  PALAVRAS_EPI: ["COLETE", "BOTA", "PERNEIRA", "LUVA", "OCULOS", "ÓCULOS", "CAPACETE", "PROTETOR", "MASCARA", "MÁSCARA", "KIT", "ANTENA", "EPI"],
 
-  // Mídia opcional por item
+  // Mídia opcional por item (adicione URLs de imagem ou caminhos locais)
   MIDIA_POR_ITEM: {
     "COLETE M": {
       imagem: "midia/colete-m.jpg",
