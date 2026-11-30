@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Consulta de Estoque</title>
+  <title>Controle de Estoque</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -11,7 +11,7 @@
     <div class="topo-conteudo">
       <div>
         <h1>Controle de Estoque</h1>
-        <p class="subtitulo">Consulta rápida de itens, quantidades e abertura de chamados</p>
+        <p class="subtitulo">Consulta de quantidades, fotos dos itens e abertura de chamados</p>
       </div>
       <div class="acoes-topo">
         <button id="btnAbrirChamado" class="btn-topo destaque" type="button">Abrir Chamado</button>
@@ -24,41 +24,15 @@
   </header>
 
   <main class="container">
-    <!-- Faixa de Aviso Operacional -->
-    <section id="faixaAviso" class="faixa-aviso">
+    <!-- Aviso simples -->
+    <section class="faixa-aviso">
       <span class="aviso-tag">AVISO</span>
-      <p id="textoAvisoOperacao"></p>
+      <p id="textoAvisoOperacao">
+        Ao criar o chamado, aguarde o retorno ou consulte o número do protocolo para acompanhar o andamento.
+      </p>
     </section>
 
-    <!-- Fluxo em 3 Passos -->
-    <section class="passos-grid" aria-label="Como funciona">
-      <div class="passo-card">
-        <span class="passo-num">1</span>
-        <div>
-          <strong>Consulte o Estoque</strong>
-          <p>Filtre por EPI ou Uniforme, veja o saldo disponível e confira fotos quando houver.</p>
-        </div>
-      </div>
-      <div class="passo-card">
-        <span class="passo-num">2</span>
-        <div>
-          <strong>Abra o Chamado</strong>
-          <p>Escolha sua UMF, informe os dados e adicione os itens para gerar o protocolo.</p>
-        </div>
-      </div>
-      <div class="passo-card">
-        <span class="passo-num">3</span>
-        <div>
-          <strong>Acompanhe o Andamento</strong>
-          <p>Consulte seu protocolo a qualquer hora e veja se está Pendente, Separando, Enviado ou Entregue.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Totalizadores -->
-    <section class="resumo-grid" id="resumoCards"></section>
-
-    <!-- Controles: Busca + Categoria (EPI/Uniforme) + Status -->
+    <!-- Barra de última atualização + busca + filtros -->
     <section class="controles">
       <input
         type="search"
@@ -69,40 +43,30 @@
       />
 
       <div class="filtros-categoria" id="filtrosCategoria">
-        <button class="filtro-cat-btn ativo" data-categoria="TODOS">Todos os Itens</button>
-        <button class="filtro-cat-btn" data-categoria="EPI">EPIs</button>
-        <button class="filtro-cat-btn" data-categoria="UNIFORME">Uniformes</button>
+        <button class="filtro-cat-btn ativo" data-categoria="TODOS" type="button">Todos</button>
+        <button class="filtro-cat-btn" data-categoria="EPI" type="button">EPIs</button>
+        <button class="filtro-cat-btn" data-categoria="UNIFORME" type="button">Uniformes</button>
       </div>
 
       <div class="filtros-status" id="filtrosStatus">
-        <button class="filtro-btn ativo" data-status="TODOS">Todos Status</button>
-        <button class="filtro-btn" data-status="OK">OK</button>
-        <button class="filtro-btn" data-status="BAIXO">Estoque Baixo</button>
-        <button class="filtro-btn" data-status="ZERADO">Zerado / Crítico</button>
+        <button class="filtro-btn ativo" data-status="TODOS" type="button">Todos Status</button>
+        <button class="filtro-btn" data-status="OK" type="button">OK</button>
+        <button class="filtro-btn" data-status="BAIXO" type="button">Estoque Baixo</button>
+        <button class="filtro-btn" data-status="ZERADO" type="button">Zerado</button>
       </div>
 
       <button id="btnAtualizar" class="btn-secundario" type="button">Atualizar agora</button>
     </section>
 
-    <!-- Grade de Itens do Estoque -->
-    <section id="gradeItens" class="grade-itens"></section>
+    <div class="barra-atualizacao">
+      <span>Última atualização do painel: <strong id="ultimaAtualizacao">Carregando...</strong></span>
+    </div>
 
-    <!-- Radar de Chamados Recentes -->
-    <section class="radar-section" aria-label="Chamados recentes">
-      <div class="radar-topo">
-        <div>
-          <h2>Radar de Chamados Recentes</h2>
-          <p>Últimos protocolos registrados — clique em um protocolo para consultar os detalhes.</p>
-        </div>
-        <button id="btnAtualizarRadar" class="btn-secundario" type="button">Atualizar Radar</button>
-      </div>
-      <div id="radarLista" class="radar-grid">
-        <p class="radar-vazio">Carregando movimentações recentes...</p>
-      </div>
-    </section>
+    <!-- Janelas dos itens (quantidade + botão Foto) -->
+    <section id="gradeItens" class="grade-itens"></section>
   </main>
 
-  <!-- 1. Modal de Foto/Vídeo dos Itens -->
+  <!-- 1. Modal de Foto dos Itens -->
   <div id="modalMidia" class="modal oculto" aria-hidden="true">
     <div class="modal-box">
       <button id="fecharModal" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
@@ -125,7 +89,7 @@
             type="text"
             id="inputUmf"
             list="listaUmfs"
-            placeholder="Digite as primeiras letras da UMF..."
+            placeholder="Digite ou escolha sua UMF..."
             autocomplete="off"
             required
           />
@@ -205,9 +169,9 @@
           <span>PROTOCOLO GERADO</span>
           <strong id="numeroProtocoloGerado">CH-00000000-0000</strong>
         </div>
-        <p class="msg-sucesso">Seu chamado foi solicitado, aguarde até ser atendido(a).</p>
+        <p class="msg-sucesso">Seu chamado foi solicitado! Aguarde o retorno ou consulte o protocolo.</p>
         <p class="dica-zap">
-          Toque em <strong>Enviar no WhatsApp</strong> para notificar o responsável (os dados do chamado já vão preenchidos):
+          Se quiser avisar pelo WhatsApp, toque em <strong>Enviar no WhatsApp</strong>:
         </p>
         <div class="acoes-pos-chamado">
           <a id="btnEnviarZapPronto" class="btn-whatsapp" href="#" target="_blank" rel="noopener">
