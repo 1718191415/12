@@ -4,9 +4,9 @@
   let itensSelecionados = [];
   let ultimoResumoWhatsApp = "";
 
-  function detectarSeparador(primeiraLinha) {
-    const virgulas = (primeiraLinha.match(/,/g) || []).length;
-    const pontoVirgula = (primeiraLinha.match(/;/g) || []).length;
+  function detectarSeparador(linha) {
+    const virgulas = (linha.match(/,/g) || []).length;
+    const pontoVirgula = (linha.match(/;/g) || []).length;
     return pontoVirgula > virgulas ? ";" : ",";
   }
 
@@ -17,7 +17,12 @@
     for (let i = 0; i < linha.length; i++) {
       const ch = linha[i];
       if (ch === '"') {
-        aspas = !aspas;
+        if (aspas && linha[i + 1] === '"') {
+          atual += '"';
+          i++;
+        } else {
+          aspas = !aspas;
+        }
       } else if (ch === sep && !aspas) {
         res.push(atual.trim());
         atual = "";
@@ -32,7 +37,7 @@
   function parseTabelaCSV(textoCSV) {
     if (!textoCSV) return [];
     const limpo = String(textoCSV).replace(/^\uFEFF/, "").trim();
-    if (!limpo || limpo.startsWith("<")) return [];
+    if (!limpo || limpo.startsWith("<!DOCTYPE") || limpo.startsWith("<html")) return [];
 
     const linhas = limpo.split(/\r?\n/).filter((l) => l.trim() !== "");
     if (linhas.length < 2) return [];
@@ -46,17 +51,23 @@
     try {
       const url = `${cfg.UMF_CSV_URL}${cfg.UMF_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
       const resp = await fetch(url);
+      if (!resp.ok) return;
       const csv = await resp.text();
       const tabela = parseTabelaCSV(csv);
       if (tabela.length < 2) return;
 
       const cabecalho = tabela[0].map((c) => c.toUpperCase());
-      let idxUmf = cabecalho.indexOf("UMF");
+      let idxUmf = cabecalho.findIndex((c) => c.includes("UMF"));
       if (idxUmf === -1) idxUmf = 6;
 
       const setUmfs = new Set();
       tabela.slice(1).forEach((col) => {
-        const valor = (col[idxUmf] || "").trim().toUpperCase();
+        let valor = (col[idxUmf] || "").trim().toUpperCase();
+        if (!valor) {
+          valor = (col.find((cel) => cel && cel.toUpperCase().includes("UMF")) || "")
+            .trim()
+            .toUpperCase();
+        }
         if (valor && valor !== "UMF") setUmfs.add(valor);
       });
 
@@ -85,25 +96,27 @@
     try {
       const url = `${cfg.SHEET_CSV_URL}${cfg.SHEET_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
       const resp = await fetch(url);
+      if (!resp.ok) return [];
       const csv = await resp.text();
       const tabela = parseTabelaCSV(csv);
       if (tabela.length < 2) return [];
 
       const cabecalho = tabela[0].map((c) => c.toUpperCase());
       let idxItem = cabecalho.findIndex((c) =>
-        ["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO"].includes(c)
+        ["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO", "NOME"].includes(c)
       );
       let idxQtd = cabecalho.findIndex((c) =>
-        ["QTD", "QUANTIDADE", "SALDO", "QTDE"].includes(c)
+        ["QTD", "QUANTIDADE", "SALDO", "QTDE", "ESTOQUE", "TOTAL"].includes(c)
       );
       if (idxItem === -1) idxItem = 0;
-      if (idxQtd === -1) idxQtd = 1;
+      if (idxQtd === -1) idxQtd = cabecalho.length > 1 ? 1 : 0;
 
       itensEstoqueCache = tabela
         .slice(1)
-        .filter((col) => col[idxItem])
+        .filter((col) => (col[idxItem] || "").trim())
         .map((col) => {
-          const qtdRaw = String(col[idxQtd] || "0")
+          const qtdRaw = String(col[idxQtd] ?? "0")
+            .replace(/\s+/g, "")
             .replace(/[^\d,.-]/g, "")
             .replace(",", ".");
           return {
