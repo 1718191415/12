@@ -50,16 +50,29 @@ body {
   gap: 14px;
 }
 
+.lado-direito-topo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
 .logo-empresa {
-  width: 52px;
-  height: 52px;
+  height: 48px;
+  width: auto;
+  max-width: 160px;
   object-fit: contain;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #ffffff;
-  padding: 4px;
+  padding: 4px 8px;
   flex-shrink: 0;
 }
 
+.logo-icone {
+  width: 48px;
+  max-width: 48px;
+  padding: 4px;
+}
 .selo-marca {
   display: inline-block;
   font-size: 0.7rem;
