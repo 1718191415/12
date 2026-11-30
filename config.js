@@ -1,6 +1,6 @@
 window.ESTOQUE_CONFIG = {
   // 1. Link CSV publicado da aba ESTOQUE (o mesmo que você já está usando)
-  SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTy8HjRxBDPh7Z-83N7ZqoX-4sh2iohgacCKYv_XfhUD1rfx2Nt93ZHQjIqY8jIMfWXH7GWQ_aHxnh4/pubhtml?gid=0&single=true",
+  SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTy8HjRxBDPh7Z-83N7ZqoX-4sh2iohgacCKYv_XfhUD1rfx2Nt93ZHQjIqY8jIMfWXH7GWQ_aHxnh4/pub?gid=0&single=true&output=csv",
 
   // 2. Link CSV publicado da aba UMF (onde a coluna G tem as UMFs)
   UMF_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTy8HjRxBDPh7Z-83N7ZqoX-4sh2iohgacCKYv_XfhUD1rfx2Nt93ZHQjIqY8jIMfWXH7GWQ_aHxnh4/pub?gid=833030700&single=true&output=csv",
