@@ -1,49 +1,119 @@
 (function () {
   const cfg = window.ESTOQUE_CONFIG || {};
   let listaUmfs = [];
+  let itensEstoqueCache = [];
   let itensSelecionados = [];
   let ultimoResumoWhatsApp = "";
 
-  // Carrega a coluna G da aba UMF (G1 = título UMF, G2..G89 = unidades)
+  // Parser CSV idêntico ao app.js (lida com aspas, vírgulas e quebras de linha)
+  function parseCSVSimples(textoCSV) {
+    const linhas = textoCSV.trim().split(/\r?\n/);
+    if (linhas.length < 2) return [];
+
+    const separarLinha = (linha) => {
+      const resultado = [];
+      let atual = "";
+      let entreAspas = false;
+      for (let i = 0; i < linha.length; i++) {
+        const ch = linha[i];
+        if (ch === '"') {
+          entreAspas = !entreAspas;
+        } else if (ch === "," && !entreAspas) {
+          resultado.push(atual.trim());
+          atual = "";
+        } else {
+          atual += ch;
+        }
+      }
+      resultado.push(atual.trim());
+      return resultado;
+    };
+
+    return linhas.map(separarLinha);
+  }
+
+  // 1. Carrega a coluna G da aba UMF
   async function carregarUmfs() {
     if (!cfg.UMF_CSV_URL) return;
     try {
       const url = `${cfg.UMF_CSV_URL}${cfg.UMF_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
       const resp = await fetch(url);
       const csv = await resp.text();
-      const linhas = csv.trim().split(/\r?\n/);
-      if (linhas.length < 2) return;
+      const tabela = parseCSVSimples(csv);
+      if (tabela.length < 2) return;
 
-      const separar = (l) => l.split(",").map((c) => c.replace(/^"|"$/g, "").trim());
-      const cabecalho = separar(linhas[0]).map((c) => c.toUpperCase());
+      const cabecalho = tabela[0].map((c) => c.toUpperCase());
       let idxUmf = cabecalho.indexOf("UMF");
-      if (idxUmf === -1) idxUmf = 6; // Coluna G (índice 6) como fallback
+      if (idxUmf === -1) idxUmf = 6; // Coluna G
 
-      listaUmfs = linhas
+      listaUmfs = tabela
         .slice(1)
-        .map((l) => separar(l)[idxUmf])
+        .map((col) => col[idxUmf] || "")
         .filter((v) => v && v.toUpperCase() !== "UMF");
 
       const datalist = document.getElementById("listaUmfs");
-      datalist.innerHTML = "";
-      listaUmfs.forEach((umf) => {
-        const opt = document.createElement("option");
-        opt.value = umf.toUpperCase();
-        datalist.appendChild(opt);
-      });
+      if (datalist) {
+        datalist.innerHTML = "";
+        listaUmfs.forEach((umf) => {
+          const opt = document.createElement("option");
+          opt.value = umf.toUpperCase();
+          datalist.appendChild(opt);
+        });
+      }
     } catch (err) {
       console.error("Erro ao carregar UMFs:", err);
     }
   }
 
-  // Preenche a lista suspensa de itens filtrando por EPI ou UNIFORME
-  function atualizarSelectItensPorTipo(tipo) {
+  // 2. Carrega os itens direto da aba ESTOQUE para garantir que nunca fique vazio
+  async function carregarItensParaChamado() {
+    if (window.estado && Array.isArray(window.estado.itens) && window.estado.itens.length > 0) {
+      itensEstoqueCache = window.estado.itens;
+      return itensEstoqueCache;
+    }
+
+    if (!cfg.SHEET_CSV_URL) return [];
+
+    try {
+      const url = `${cfg.SHEET_CSV_URL}${cfg.SHEET_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+      const resp = await fetch(url);
+      const csv = await resp.text();
+      const tabela = parseCSVSimples(csv);
+      if (tabela.length < 2) return [];
+
+      const cabecalho = tabela[0].map((c) => c.toUpperCase());
+      let idxItem = cabecalho.indexOf("ITEM");
+      let idxQtd = cabecalho.indexOf("QTD");
+      if (idxItem === -1) idxItem = 0; // Coluna A como fallback
+      if (idxQtd === -1) idxQtd = 1;   // Coluna B como fallback
+
+      itensEstoqueCache = tabela
+        .slice(1)
+        .filter((col) => col[idxItem])
+        .map((col) => ({
+          item: col[idxItem],
+          qtd: Number(String(col[idxQtd] || "0").replace(",", ".")) || 0
+        }));
+
+      return itensEstoqueCache;
+    } catch (err) {
+      console.error("Erro ao carregar itens do estoque:", err);
+      return [];
+    }
+  }
+
+  // 3. Preenche o select filtrando por EPI ou UNIFORME
+  async function atualizarSelectItensPorTipo(tipo) {
     const select = document.getElementById("selectItemEstoque");
+    select.innerHTML = `<option value="">Carregando itens...</option>`;
+
+    const todosItens = await carregarItensParaChamado();
     select.innerHTML = `<option value="">Escolha um item (${tipo})...</option>`;
 
-    const todosItens = (window.estado && Array.isArray(window.estado.itens))
-      ? window.estado.itens
-      : [];
+    if (!todosItens.length) {
+      select.innerHTML = `<option value="">Nenhum item encontrado na planilha</option>`;
+      return;
+    }
 
     const palavrasUni = (cfg.PALAVRAS_UNIFORME || []).map((p) => p.toUpperCase());
     const palavrasEpi = (cfg.PALAVRAS_EPI || []).map((p) => p.toUpperCase());
@@ -58,7 +128,10 @@
       return true;
     });
 
-    filtrados.forEach((it) => {
+    // Se o filtro específico não retornar nada, mostra todos para não travar o usuário
+    const listaFinal = filtrados.length > 0 ? filtrados : todosItens;
+
+    listaFinal.forEach((it) => {
       const opt = document.createElement("option");
       opt.value = it.item;
       opt.textContent = `${it.item} (Saldo: ${it.qtd})`;
@@ -92,16 +165,15 @@
     renderizarItensSelecionados();
   }
 
-  // Converte campos de texto para MAIÚSCULO enquanto digita
   document.querySelectorAll(".texto-maiusculo").forEach((campo) => {
     campo.addEventListener("input", () => {
       campo.value = campo.value.toUpperCase();
     });
   });
 
-  // Abrir / Fechar Modais
   document.getElementById("btnAbrirChamado").addEventListener("click", () => {
     resetarFormularioChamado();
+    carregarItensParaChamado();
     document.getElementById("modalAbrirChamado").classList.remove("oculto");
   });
 
@@ -119,7 +191,6 @@
     document.getElementById("modalConsultarChamado").classList.add("oculto");
   });
 
-  // Quando escolhe EPI ou UNIFORME, libera a escolha de itens
   document.getElementById("selectTipo").addEventListener("change", (e) => {
     const tipo = e.target.value;
     const bloco = document.getElementById("blocoItensChamado");
@@ -131,7 +202,6 @@
     atualizarSelectItensPorTipo(tipo);
   });
 
-  // Adicionar item na lista do chamado
   document.getElementById("btnAdicionarItem").addEventListener("click", () => {
     const select = document.getElementById("selectItemEstoque");
     const qtdInput = document.getElementById("inputQtdItem");
@@ -158,17 +228,11 @@
   document.getElementById("btnLimparChamado").addEventListener("click", resetarFormularioChamado);
   document.getElementById("btnNovoChamado").addEventListener("click", resetarFormularioChamado);
 
-  // Enviar e Finalizar Chamado
   document.getElementById("formChamado").addEventListener("submit", async (e) => {
     e.preventDefault();
 
     if (!itensSelecionados.length) {
       alert("Adicione pelo menos 1 item ao chamado antes de finalizar.");
-      return;
-    }
-
-    if (!cfg.CHAMADOS_API_URL || cfg.CHAMADOS_API_URL.includes("COLE_AQUI")) {
-      alert("Configure a URL do Apps Script (CHAMADOS_API_URL) no arquivo config.js.");
       return;
     }
 
@@ -225,7 +289,6 @@
     }
   });
 
-  // Copia o resumo formatado e abre o grupo CHAMADOS no WhatsApp
   document.getElementById("btnCopiarEAbriGrupo").addEventListener("click", async () => {
     try {
       if (ultimoResumoWhatsApp) {
@@ -236,21 +299,13 @@
     const linkGrupo = cfg.WHATSAPP_GRUPO_CHAMADOS_URL;
     if (linkGrupo && !linkGrupo.includes("COLE_AQUI")) {
       window.open(linkGrupo, "_blank", "noopener");
-    } else {
-      alert("Resumo copiado! Configure o link do grupo CHAMADOS em config.js para abrir direto.");
     }
   });
 
-  // Consulta de protocolo pelo usuário
   document.getElementById("formConsultaProtocolo").addEventListener("submit", async (e) => {
     e.preventDefault();
     const protocolo = document.getElementById("inputProtocoloConsulta").value.trim().toUpperCase();
     const box = document.getElementById("resultadoConsulta");
-
-    if (!cfg.CHAMADOS_API_URL || cfg.CHAMADOS_API_URL.includes("COLE_AQUI")) {
-      box.innerHTML = `<p>API de chamados não configurada no config.js.</p>`;
-      return;
-    }
 
     box.innerHTML = `<p>Buscando protocolo <strong>${protocolo}</strong>...</p>`;
 
@@ -283,4 +338,5 @@
   });
 
   carregarUmfs();
+  carregarItensParaChamado();
 })();
