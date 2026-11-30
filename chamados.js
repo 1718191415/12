@@ -267,7 +267,7 @@
         throw new Error(dados.erro || "Falha ao registrar chamado.");
       }
 
-      document.getElementById("numeroProtocoloGerado").textContent = dados.protocolo;
+     document.getElementById("numeroProtocoloGerado").textContent = dados.protocolo;
 
       ultimoResumoWhatsApp =
         `*CHAMADO SOLICITADO*\n` +
@@ -279,6 +279,12 @@
         `Função: *${funcao}*\n` +
         `Itens: *${itensTexto}*`;
 
+      // Prepara o link do WhatsApp já com o texto preenchido (basta escolher o grupo CHAMADOS e enviar)
+      const btnZapPronto = document.getElementById("btnEnviarZapPronto");
+      if (btnZapPronto) {
+        btnZapPronto.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(ultimoResumoWhatsApp)}`;
+      }
+
       document.getElementById("formChamado").classList.add("oculto");
       document.getElementById("resultadoChamado").classList.remove("oculto");
     } catch (err) {
@@ -289,18 +295,30 @@
     }
   });
 
-  document.getElementById("btnCopiarEAbriGrupo").addEventListener("click", async () => {
-    try {
-      if (ultimoResumoWhatsApp) {
-        await navigator.clipboard.writeText(ultimoResumoWhatsApp);
-      }
-    } catch (_) {}
+  // Botão alternativo: copia o texto e abre direto o convite do grupo CHAMADOS
+  const btnGrupo = document.getElementById("btnAbrirGrupoChamados");
+  if (btnGrupo) {
+    btnGrupo.addEventListener("click", async () => {
+      try {
+        if (ultimoResumoWhatsApp) {
+          await navigator.clipboard.writeText(ultimoResumoWhatsApp);
+        }
+      } catch (_) {}
 
-    const linkGrupo = cfg.WHATSAPP_GRUPO_CHAMADOS_URL;
-    if (linkGrupo && !linkGrupo.includes("COLE_AQUI")) {
-      window.open(linkGrupo, "_blank", "noopener");
-    }
-  });
+      const linkGrupo = cfg.WHATSAPP_GRUPO_CHAMADOS_URL;
+      if (linkGrupo && !linkGrupo.includes("COLE_AQUI")) {
+        window.open(linkGrupo, "_blank", "noopener");
+      }
+    });
+  }
+
+  // Botão Fechar Janela após gerar o protocolo
+  const btnFecharJanela = document.getElementById("btnFecharJanelaChamado");
+  if (btnFecharJanela) {
+    btnFecharJanela.addEventListener("click", () => {
+      document.getElementById("modalAbrirChamado").classList.add("oculto");
+    });
+  }
 
   document.getElementById("formConsultaProtocolo").addEventListener("submit", async (e) => {
     e.preventDefault();
