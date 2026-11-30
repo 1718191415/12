@@ -167,7 +167,7 @@
   </style>
 </head>
 <body>
- <header class="topo">
+  <header class="topo">
     <div class="topo-conteudo">
       <!-- ESQUERDA: Logo do "A" + Título -->
       <div class="marca-topo">
@@ -246,11 +246,17 @@
       let filtroStatus = "TODOS";
       let termoBusca = "";
 
-      const logoAdmin = document.getElementById("logoAdmin");
-      if (logoAdmin) {
-        logoAdmin.addEventListener("load", () => logoAdmin.classList.remove("oculto"));
-        logoAdmin.addEventListener("error", () => logoAdmin.classList.add("oculto"));
+      function configurarLogo(idImg) {
+        const img = document.getElementById(idImg);
+        if (!img) return;
+        if (img.complete && img.naturalWidth > 0) {
+          img.classList.remove("oculto");
+        }
+        img.addEventListener("load", () => img.classList.remove("oculto"));
+        img.addEventListener("error", () => img.classList.add("oculto"));
       }
+      configurarLogo("logoEsquerda");
+      configurarLogo("logoDireita");
 
       const telaLogin = document.getElementById("telaLogin");
       const painelAdmin = document.getElementById("painelAdmin");
