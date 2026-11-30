@@ -14,7 +14,8 @@
         <p class="subtitulo">Consulta rápida de itens, quantidades e abertura de chamados</p>
       </div>
       <div class="acoes-topo">
-        <div id="linksUteis" class="links-uteis"></div>
+        <button id="btnAbrirChamado" class="btn-topo destaque" type="button">Abrir Chamado</button>
+        <button id="btnConsultarChamado" class="btn-topo" type="button">Consultar Chamado</button>
         <a id="btnWhatsappGeral" class="btn-whatsapp" href="#" target="_blank" rel="noopener">
           WhatsApp Chamados
         </a>
@@ -45,6 +46,7 @@
     <section id="gradeItens" class="grade-itens"></section>
   </main>
 
+  <!-- Modal de Foto/Vídeo dos Itens -->
   <div id="modalMidia" class="modal oculto" aria-hidden="true">
     <div class="modal-box">
       <button id="fecharModal" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
@@ -53,7 +55,139 @@
     </div>
   </div>
 
+  <!-- Modal: ABRIR CHAMADO -->
+  <div id="modalAbrirChamado" class="modal oculto" aria-hidden="true">
+    <div class="modal-box modal-grande">
+      <button id="fecharModalChamado" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
+      <h2>Abrir Chamado de Material</h2>
+      <p class="modal-sub">Preencha os dados abaixo para gerar seu protocolo e solicitar o material.</p>
+
+      <form id="formChamado" class="form-grid">
+        <div class="campo-grupo">
+          <label for="inputUmf">Qual sua UMF? *</label>
+          <input
+            type="text"
+            id="inputUmf"
+            list="listaUmfs"
+            placeholder="Digite as primeiras letras da UMF..."
+            autocomplete="off"
+            required
+          />
+          <datalist id="listaUmfs"></datalist>
+        </div>
+
+        <div class="campo-grupo">
+          <label for="inputSolicitante">Nome do Solicitante *</label>
+          <input
+            type="text"
+            id="inputSolicitante"
+            class="texto-maiusculo"
+            placeholder="DIGITE SEU NOME COMPLETO"
+            required
+          />
+        </div>
+
+        <div class="campo-grupo">
+          <label for="selectTipo">Tipo de Solicitação *</label>
+          <select id="selectTipo" required>
+            <option value="">Selecione EPI ou UNIFORME...</option>
+            <option value="EPI">EPI</option>
+            <option value="UNIFORME">UNIFORME</option>
+          </select>
+        </div>
+
+        <div class="campo-grupo">
+          <label for="inputBeneficiario">Para quem está solicitando? *</label>
+          <input
+            type="text"
+            id="inputBeneficiario"
+            class="texto-maiusculo"
+            placeholder="NOME E SOBRENOME DE QUEM VAI RECEBER"
+            required
+          />
+        </div>
+
+        <div class="campo-grupo">
+          <label for="inputFuncao">Função *</label>
+          <input
+            type="text"
+            id="inputFuncao"
+            class="texto-maiusculo"
+            placeholder="DIGITE A FUNÇÃO"
+            required
+          />
+        </div>
+
+        <!-- Área liberada após escolher EPI ou UNIFORME -->
+        <div id="blocoItensChamado" class="bloco-itens oculto">
+          <label>Selecione o material desejado *</label>
+          <div class="linha-add-item">
+            <select id="selectItemEstoque">
+              <option value="">Escolha um item...</option>
+            </select>
+            <input
+              type="number"
+              id="inputQtdItem"
+              min="1"
+              value="1"
+              title="Quantidade"
+            />
+            <button type="button" id="btnAdicionarItem" class="btn-secundario">+ Adicionar item</button>
+          </div>
+
+          <ul id="listaItensSelecionados" class="lista-selecionados"></ul>
+        </div>
+
+        <div class="acoes-form">
+          <button type="button" id="btnLimparChamado" class="btn-secundario">Corrigir / Limpar tudo</button>
+          <button type="submit" id="btnFinalizarChamado" class="btn-whatsapp">Finalizar Chamado</button>
+        </div>
+      </form>
+
+      <!-- Tela de confirmação após finalizar -->
+      <div id="resultadoChamado" class="resultado-box oculto">
+        <div class="protocolo-destaque">
+          <span>PROTOCOLO GERADO</span>
+          <strong id="numeroProtocoloGerado">CH-00000000-0000</strong>
+        </div>
+        <p class="msg-sucesso">Seu chamado foi solicitado, aguarde até ser atendido(a).</p>
+        <p class="dica-zap">
+          Clique no botão abaixo para copiar o resumo do pedido e abrir o grupo <strong>CHAMADOS</strong> no WhatsApp para colar e enviar:
+        </p>
+        <div class="acoes-pos-chamado">
+          <button type="button" id="btnCopiarEAbriGrupo" class="btn-whatsapp">
+            Copiar Resumo e Ir para Grupo CHAMADOS
+          </button>
+          <button type="button" id="btnNovoChamado" class="btn-secundario">Abrir outro chamado</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: CONSULTAR CHAMADO -->
+  <div id="modalConsultarChamado" class="modal oculto" aria-hidden="true">
+    <div class="modal-box">
+      <button id="fecharModalConsulta" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
+      <h2>Consultar Andamento do Chamado</h2>
+      <p class="modal-sub">Informe o número do protocolo gerado na abertura do chamado.</p>
+
+      <form id="formConsultaProtocolo" class="linha-consulta">
+        <input
+          type="text"
+          id="inputProtocoloConsulta"
+          class="texto-maiusculo"
+          placeholder="Ex: CH-20261130-1234"
+          required
+        />
+        <button type="submit" class="btn-whatsapp">Consultar</button>
+      </form>
+
+      <div id="resultadoConsulta" class="consulta-resultado"></div>
+    </div>
+  </div>
+
   <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="chamados.js"></script>
 </body>
 </html>
