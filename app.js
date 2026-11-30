@@ -29,6 +29,15 @@
     el.textContent = new Date().toLocaleString("pt-BR");
   }
 
+  function resetarBotoesFiltroVisuais() {
+    document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((b) => {
+      b.classList.toggle("ativo", b.dataset.categoria === estado.categoria);
+    });
+    document.querySelectorAll("#filtrosStatus .filtro-btn").forEach((b) => {
+      b.classList.toggle("ativo", b.dataset.status === estado.status);
+    });
+  }
+
   function detectarSeparador(linha) {
     const virgulas = (linha.match(/,/g) || []).length;
     const pontoVirgula = (linha.match(/;/g) || []).length;
@@ -213,6 +222,23 @@
     });
   }
 
+  async function buscarCSVComTentativa(urlBase) {
+    const urlComCache = `${urlBase}${urlBase.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+    try {
+      const r1 = await fetch(urlComCache, { cache: "no-store" });
+      if (r1.ok) {
+        const txt1 = await r1.text();
+        if (txt1 && !txt1.trim().startsWith("<!DOCTYPE")) return txt1;
+      }
+    } catch (_) {}
+
+    const r2 = await fetch(urlBase);
+    if (!r2.ok) {
+      throw new Error(`HTTP ${r2.status}`);
+    }
+    return await r2.text();
+  }
+
   async function carregarEstoque() {
     estado.erroCarregamento = "";
     if (!cfg.SHEET_CSV_URL) {
@@ -223,15 +249,11 @@
     }
 
     try {
-      const url = `${cfg.SHEET_CSV_URL}${cfg.SHEET_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
-      const resp = await fetch(url);
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
-      }
-      const csv = await resp.text();
+      const csv = await buscarCSVComTentativa(cfg.SHEET_CSV_URL);
       const parsed = parseCSV(csv);
-      estado.itens = parsed;
-      if (!parsed.length) {
+      if (parsed.length > 0) {
+        estado.itens = parsed;
+      } else if (!estado.itens.length) {
         estado.erroCarregamento =
           "Não foi possível ler itens da planilha CSV. Verifique se a aba ESTOQUE está publicada como CSV.";
       }
@@ -239,8 +261,10 @@
       renderizarGrade();
     } catch (err) {
       console.error("Erro ao carregar estoque:", err);
-      estado.erroCarregamento =
-        "Erro ao buscar dados da planilha de estoque. Tente clicar em 'Atualizar agora'.";
+      if (!estado.itens.length) {
+        estado.erroCarregamento =
+          "Erro ao buscar dados da planilha de estoque. Tente clicar em 'Atualizar agora'.";
+      }
       atualizarDataHoraPainel();
       renderizarGrade();
     }
@@ -257,28 +281,23 @@
 
   document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document
-        .querySelectorAll("#filtrosCategoria .filtro-cat-btn")
-        .forEach((b) => b.classList.remove("ativo"));
-      btn.classList.add("ativo");
-      estado.categoria = btn.dataset.categoria;
+      estado.categoria = btn.dataset.categoria || "TODOS";
+      resetarBotoesFiltroVisuais();
       renderizarGrade();
     });
   });
 
   document.querySelectorAll("#filtrosStatus .filtro-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document
-        .querySelectorAll("#filtrosStatus .filtro-btn")
-        .forEach((b) => b.classList.remove("ativo"));
-      btn.classList.add("ativo");
-      estado.status = btn.dataset.status;
+      estado.status = btn.dataset.status || "TODOS";
+      resetarBotoesFiltroVisuais();
       renderizarGrade();
     });
   });
 
   document.getElementById("btnAtualizar")?.addEventListener("click", carregarEstoque);
 
+  resetarBotoesFiltroVisuais();
   atualizarDataHoraPainel();
   carregarEstoque();
 })();
