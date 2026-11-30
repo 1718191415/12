@@ -8,7 +8,6 @@
     status: "TODOS"
   });
 
-  // Preenche aviso operacional e link geral do WhatsApp
   const textoAviso = document.getElementById("textoAvisoOperacao");
   if (textoAviso) {
     textoAviso.textContent =
@@ -19,11 +18,28 @@
   const btnZapGeral = document.getElementById("btnWhatsappGeral");
   if (btnZapGeral) {
     const num = (cfg.WHATSAPP_NUMERO || "").replace(/\D/g, "");
-    const msg = encodeURIComponent(cfg.WHATSAPP_MENSAGEM_PADRAO || "Olá! Gostaria de falar sobre o estoque.");
+    const msg = encodeURIComponent(
+      cfg.WHATSAPP_MENSAGEM_PADRAO || "Olá! Gostaria de falar sobre o estoque."
+    );
     btnZapGeral.href = `https://wa.me/${num}?text=${msg}`;
   }
 
+  function pareceCodigoOuHtml(texto) {
+    const t = String(texto || "").trim();
+    if (!t) return true;
+    return (
+      t.startsWith("<") ||
+      t.includes("function ") ||
+      t.includes("var ") ||
+      t.includes("Object.defineProperty") ||
+      t.includes("prototype.") ||
+      t.includes("__defineGetter__")
+    );
+  }
+
   function parseCSV(textoCSV) {
+    if (!textoCSV || pareceCodigoOuHtml(textoCSV)) return [];
+
     const linhas = textoCSV.trim().split(/\r?\n/);
     if (linhas.length < 2) return [];
 
@@ -47,10 +63,13 @@
     };
 
     const cabecalho = separarLinha(linhas[0]).map((c) => c.toUpperCase());
-    const idxItem = cabecalho.indexOf("ITEM") >= 0 ? cabecalho.indexOf("ITEM") : 0;
-    const idxQtd = cabecalho.indexOf("QTD") >= 0 ? cabecalho.indexOf("QTD") : 1;
-    const idxObs = cabecalho.indexOf("OBS");
+    let idxItem = cabecalho.findIndex((c) => ["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO"].includes(c));
+    let idxQtd = cabecalho.findIndex((c) => ["QTD", "QUANTIDADE", "SALDO", "QTDE"].includes(c));
 
+    if (idxItem === -1) idxItem = 0;
+    if (idxQtd === -1) idxQtd = 1;
+
+    const idxObs = cabecalho.findIndex((c) => ["OBS", "OBSERVACAO", "OBSERVAÇÃO", "STATUS"].includes(c));
     const limiteBaixo = Number(cfg.LIMITE_ESTOQUE_BAIXO ?? 5);
 
     return linhas
@@ -58,14 +77,16 @@
       .map((colsRaw) => {
         const cols = separarLinha(colsRaw);
         const item = (cols[idxItem] || "").trim();
-        if (!item) return null;
+        if (!item || pareceCodigoOuHtml(item) || item.length > 140) return null;
 
-        const qtdNum = Number(String(cols[idxQtd] || "0").replace(",", ".")) || 0;
+        const qtdRaw = String(cols[idxQtd] || "0").replace(/[^\d,.-]/g, "").replace(",", ".");
+        const qtdNum = Number(qtdRaw);
+        const saldo = Number.isFinite(qtdNum) ? qtdNum : 0;
         const obs = idxObs >= 0 ? (cols[idxObs] || "").trim() : "";
 
         let status = "OK";
-        if (qtdNum <= 0) status = "ZERADO";
-        else if (qtdNum <= limiteBaixo) status = "BAIXO";
+        if (saldo <= 0) status = "ZERADO";
+        else if (saldo <= limiteBaixo) status = "BAIXO";
 
         const nomeUpper = item.toUpperCase();
         const ehUni = (cfg.PALAVRAS_UNIFORME || []).some((p) => nomeUpper.includes(p.toUpperCase()));
@@ -77,7 +98,7 @@
         else if (ehEpi) categoria = "EPI";
         else if (ehUni) categoria = "UNIFORME";
 
-        return { item, qtd: qtdNum, obs, status, categoria, ehEpi, ehUni };
+        return { item, qtd: saldo, obs, status, categoria, ehEpi, ehUni };
       })
       .filter(Boolean);
   }
@@ -97,7 +118,9 @@
   }
 
   function abrirModalMidia(itemObj) {
-    const midia = (cfg.MIDIA_POR_ITEM || {})[itemObj.item.toUpperCase()] || (cfg.MIDIA_POR_ITEM || {})[itemObj.item];
+    const midia =
+      (cfg.MIDIA_POR_ITEM || {})[itemObj.item.toUpperCase()] ||
+      (cfg.MIDIA_POR_ITEM || {})[itemObj.item];
     const modal = document.getElementById("modalMidia");
     const titulo = document.getElementById("modalTitulo");
     const conteudo = document.getElementById("modalConteudo");
@@ -153,7 +176,8 @@
       const badgeTexto =
         it.status === "ZERADO" ? "ZERADO" : it.status === "BAIXO" ? "BAIXO" : "OK";
 
-      const catLabel = it.categoria === "EPI" ? "EPI" : it.categoria === "UNIFORME" ? "UNIFORME" : "MATERIAL";
+      const catLabel =
+        it.categoria === "EPI" ? "EPI" : it.categoria === "UNIFORME" ? "UNIFORME" : "MATERIAL";
       const temMidia = Boolean(
         (cfg.MIDIA_POR_ITEM || {})[it.item.toUpperCase()] || (cfg.MIDIA_POR_ITEM || {})[it.item]
       );
