@@ -1,6 +1,12 @@
 (function () {
   const cfg = window.ESTOQUE_CONFIG || {};
 
+  const logoImg = document.getElementById("logoEmpresa");
+  if (logoImg) {
+    logoImg.addEventListener("load", () => logoImg.classList.remove("oculto"));
+    logoImg.addEventListener("error", () => logoImg.classList.add("oculto"));
+  }
+  
   const estado = (window.estado = {
     itens: [],
     busca: "",
