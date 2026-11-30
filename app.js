@@ -24,21 +24,21 @@
     btnZapGeral.href = `https://wa.me/${num}?text=${msg}`;
   }
 
-  function pareceCodigoOuHtml(texto) {
+  function pareceInvalido(texto) {
     const t = String(texto || "").trim();
     if (!t) return true;
     return (
       t.startsWith("<") ||
+      t.startsWith("{") ||
       t.includes("function ") ||
       t.includes("var ") ||
       t.includes("Object.defineProperty") ||
-      t.includes("prototype.") ||
       t.includes("__defineGetter__")
     );
   }
 
   function parseCSV(textoCSV) {
-    if (!textoCSV || pareceCodigoOuHtml(textoCSV)) return [];
+    if (!textoCSV || pareceInvalido(textoCSV)) return [];
 
     const linhas = textoCSV.trim().split(/\r?\n/);
     if (linhas.length < 2) return [];
@@ -63,13 +63,18 @@
     };
 
     const cabecalho = separarLinha(linhas[0]).map((c) => c.toUpperCase());
-    let idxItem = cabecalho.findIndex((c) => ["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO"].includes(c));
-    let idxQtd = cabecalho.findIndex((c) => ["QTD", "QUANTIDADE", "SALDO", "QTDE"].includes(c));
-
+    let idxItem = cabecalho.findIndex((c) =>
+      ["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO"].includes(c)
+    );
+    let idxQtd = cabecalho.findIndex((c) =>
+      ["QTD", "QUANTIDADE", "SALDO", "QTDE"].includes(c)
+    );
     if (idxItem === -1) idxItem = 0;
     if (idxQtd === -1) idxQtd = 1;
 
-    const idxObs = cabecalho.findIndex((c) => ["OBS", "OBSERVACAO", "OBSERVAÇÃO", "STATUS"].includes(c));
+    const idxObs = cabecalho.findIndex((c) =>
+      ["OBS", "OBSERVACAO", "OBSERVAÇÃO", "STATUS"].includes(c)
+    );
     const limiteBaixo = Number(cfg.LIMITE_ESTOQUE_BAIXO ?? 5);
 
     return linhas
@@ -77,9 +82,11 @@
       .map((colsRaw) => {
         const cols = separarLinha(colsRaw);
         const item = (cols[idxItem] || "").trim();
-        if (!item || pareceCodigoOuHtml(item) || item.length > 140) return null;
+        if (!item || pareceInvalido(item) || item.length > 140) return null;
 
-        const qtdRaw = String(cols[idxQtd] || "0").replace(/[^\d,.-]/g, "").replace(",", ".");
+        const qtdRaw = String(cols[idxQtd] || "0")
+          .replace(/[^\d,.-]/g, "")
+          .replace(",", ".");
         const qtdNum = Number(qtdRaw);
         const saldo = Number.isFinite(qtdNum) ? qtdNum : 0;
         const obs = idxObs >= 0 ? (cols[idxObs] || "").trim() : "";
@@ -89,13 +96,15 @@
         else if (saldo <= limiteBaixo) status = "BAIXO";
 
         const nomeUpper = item.toUpperCase();
-        const ehUni = (cfg.PALAVRAS_UNIFORME || []).some((p) => nomeUpper.includes(p.toUpperCase()));
-        const ehEpi = (cfg.PALAVRAS_EPI || []).some((p) => nomeUpper.includes(p.toUpperCase()));
+        const ehUni = (cfg.PALAVRAS_UNIFORME || []).some((p) =>
+          nomeUpper.includes(String(p).toUpperCase())
+        );
+        const ehEpi = (cfg.PALAVRAS_EPI || []).some((p) =>
+          nomeUpper.includes(String(p).toUpperCase())
+        );
 
         let categoria = "OUTROS";
-        if (ehEpi && !ehUni) categoria = "EPI";
-        else if (ehUni && !ehEpi) categoria = "UNIFORME";
-        else if (ehEpi) categoria = "EPI";
+        if (ehEpi) categoria = "EPI";
         else if (ehUni) categoria = "UNIFORME";
 
         return { item, qtd: saldo, obs, status, categoria, ehEpi, ehUni };
@@ -109,7 +118,9 @@
     const baixo = estado.itens.filter((i) => i.status === "BAIXO").length;
     const zerado = estado.itens.filter((i) => i.status === "ZERADO").length;
 
-    document.getElementById("resumoCards").innerHTML = `
+    const el = document.getElementById("resumoCards");
+    if (!el) return;
+    el.innerHTML = `
       <div class="card-resumo"><span>TOTAL DE ITENS</span><strong>${total}</strong></div>
       <div class="card-resumo"><span>ESTOQUE OK</span><strong>${ok}</strong></div>
       <div class="card-resumo"><span>ESTOQUE BAIXO</span><strong>${baixo}</strong></div>
@@ -146,6 +157,8 @@
 
   function renderizarGrade() {
     const grade = document.getElementById("gradeItens");
+    if (!grade) return;
+
     const filtrados = estado.itens.filter((it) => {
       const bateBusca = !estado.busca || it.item.toUpperCase().includes(estado.busca);
       const bateStatus = estado.status === "TODOS" || it.status === estado.status;
@@ -172,10 +185,8 @@
       const pct = Math.min(100, Math.max(0, Math.round((it.qtd / meta) * 100)));
       const corBarra =
         it.status === "ZERADO" ? "#dc2626" : it.status === "BAIXO" ? "#d97706" : "#16a34a";
-
       const badgeTexto =
         it.status === "ZERADO" ? "ZERADO" : it.status === "BAIXO" ? "BAIXO" : "OK";
-
       const catLabel =
         it.categoria === "EPI" ? "EPI" : it.categoria === "UNIFORME" ? "UNIFORME" : "MATERIAL";
       const temMidia = Boolean(
@@ -230,18 +241,20 @@
     }
   }
 
-  document.getElementById("fecharModal").addEventListener("click", () => {
-    document.getElementById("modalMidia").classList.add("oculto");
+  document.getElementById("fecharModal")?.addEventListener("click", () => {
+    document.getElementById("modalMidia")?.classList.add("oculto");
   });
 
-  document.getElementById("campoBusca").addEventListener("input", (e) => {
+  document.getElementById("campoBusca")?.addEventListener("input", (e) => {
     estado.busca = e.target.value.trim().toUpperCase();
     renderizarGrade();
   });
 
   document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((b) => b.classList.remove("ativo"));
+      document
+        .querySelectorAll("#filtrosCategoria .filtro-cat-btn")
+        .forEach((b) => b.classList.remove("ativo"));
       btn.classList.add("ativo");
       estado.categoria = btn.dataset.categoria;
       renderizarGrade();
@@ -250,14 +263,16 @@
 
   document.querySelectorAll("#filtrosStatus .filtro-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll("#filtrosStatus .filtro-btn").forEach((b) => b.classList.remove("ativo"));
+      document
+        .querySelectorAll("#filtrosStatus .filtro-btn")
+        .forEach((b) => b.classList.remove("ativo"));
       btn.classList.add("ativo");
       estado.status = btn.dataset.status;
       renderizarGrade();
     });
   });
 
-  document.getElementById("btnAtualizar").addEventListener("click", carregarEstoque);
+  document.getElementById("btnAtualizar")?.addEventListener("click", carregarEstoque);
 
   carregarEstoque();
 })();
