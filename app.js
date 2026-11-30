@@ -1,6 +1,6 @@
 const cfg = window.ESTOQUE_CONFIG || {};
 
-const estado = {
+const estado = window.estado = {
   itens: [],
   busca: "",
   status: "TODOS"
