@@ -3,16 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Controle de Estoque</title>
+  <title>AmazonCred — Controle de Estoque</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topo">
     <div class="topo-conteudo">
-      <div>
-        <h1>Controle de Estoque</h1>
-        <p class="subtitulo">Consulta de quantidades, fotos dos itens e abertura de chamados</p>
+      <div class="marca-topo">
+        <img
+          id="logoEmpresa"
+          class="logo-empresa oculto"
+          src="logo-amazoncred.png"
+          alt="Logo AmazonCred"
+        />
+        <div>
+          <span class="selo-marca">AMAZONCRED</span>
+          <h1>Controle de Estoque</h1>
+          <p class="subtitulo">Consulta de quantidades, fotos dos itens e abertura de chamados</p>
+        </div>
       </div>
+
       <div class="acoes-topo">
         <button id="btnAbrirChamado" class="btn-topo destaque" type="button">Abrir Chamado</button>
         <button id="btnConsultarChamado" class="btn-topo" type="button">Consultar Chamado</button>
@@ -32,7 +42,7 @@
       </p>
     </section>
 
-    <!-- Barra de última atualização + busca + filtros -->
+    <!-- Barra de busca + filtros -->
     <section class="controles">
       <input
         type="search"
