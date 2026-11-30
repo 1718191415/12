@@ -282,7 +282,8 @@
       // Prepara o link do WhatsApp já com o texto preenchido (basta escolher o grupo CHAMADOS e enviar)
       const btnZapPronto = document.getElementById("btnEnviarZapPronto");
       if (btnZapPronto) {
-        btnZapPronto.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(ultimoResumoWhatsApp)}`;
+      const numDestino = (cfg.WHATSAPP_NUMERO || "").replace(/\D/g, "");
+btnZapPronto.href = `https://wa.me/${numDestino}?text=${encodeURIComponent(ultimoResumoWhatsApp)}`;
       }
 
       document.getElementById("formChamado").classList.add("oculto");
