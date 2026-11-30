@@ -3,17 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Painel Admin — Gestão de Chamados</title>
+  <title>AmazonCred — Painel Admin</title>
   <link rel="stylesheet" href="style.css" />
   <style>
+    :root {
+      --primaria: #063823;
+      --primaria-media: #0b5d38;
+      --acento-verde: #16a34a;
+      --acento-laranja: #f59e0b;
+      --acento-azul: #0284c7;
+    }
+
     .login-box {
       max-width: 400px;
       margin: 60px auto;
       background: #fff;
       border: 1px solid var(--borda);
+      border-top: 4px solid var(--primaria);
       border-radius: 16px;
       padding: 28px;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 10px 25px rgba(6, 56, 35, 0.08);
       text-align: center;
     }
     .login-box h2 {
@@ -34,6 +43,10 @@
       text-align: center;
       margin-bottom: 12px;
     }
+    .login-box input:focus {
+      outline: none;
+      border-color: var(--acento-verde);
+    }
     .login-box button {
       width: 100%;
       border: none;
@@ -45,6 +58,32 @@
       font-weight: 600;
       margin-top: 10px;
     }
+    .resumo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card-resumo {
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-left: 4px solid var(--primaria-media);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .card-resumo span {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--texto-suave);
+      letter-spacing: 0.03em;
+    }
+    .card-resumo strong {
+      font-size: 1.45rem;
+      color: var(--primaria);
+    }
     .admin-lista {
       display: flex;
       flex-direction: column;
@@ -53,9 +92,10 @@
     .chamado-admin-card {
       background: #fff;
       border: 1px solid var(--borda);
+      border-top: 3px solid var(--primaria-media);
       border-radius: 14px;
       padding: 18px;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 4px 12px rgba(6, 56, 35, 0.04);
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -85,7 +125,7 @@
       font-size: 0.9rem;
     }
     .chamado-itens-box {
-      background: #f8fafc;
+      background: #f8faf9;
       border: 1px solid var(--borda);
       border-radius: 9px;
       padding: 10px 12px;
@@ -104,6 +144,7 @@
       border: 1px solid var(--borda);
       border-radius: 9px;
       font-size: 0.9rem;
+      background: #fff;
     }
     .chamado-controles input {
       flex: 1 1 240px;
@@ -118,20 +159,30 @@
       font-size: 0.78rem;
       font-weight: 800;
     }
-    .st-PENDENTE { background: #fef3c7; color: #92400e; }
-    .st-SEPARANDO { background: #dbeafe; color: #1e40af; }
-    .st-ENVIADO { background: #e0e7ff; color: #3730a3; }
-    .st-ENTREGUE { background: #dcfce7; color: #166534; }
+    .st-PENDENTE { background: #fef3c7; color: #b45309; }
+    .st-SEPARANDO { background: #e0f2fe; color: #0369a1; }
+    .st-ENVIADO { background: #dcfce7; color: #15803d; }
+    .st-ENTREGUE { background: #063823; color: #ffffff; }
     .oculto { display: none !important; }
   </style>
 </head>
 <body>
   <header class="topo">
     <div class="topo-conteudo">
-      <div>
-        <h1>Painel Administrativo — Chamados</h1>
-        <p class="subtitulo">Controle interno de separação, envio e entrega de materiais</p>
+      <div class="marca-topo">
+        <img
+          id="logoAdmin"
+          class="logo-empresa oculto"
+          src="logo-amazoncred.png"
+          alt="Logo AmazonCred"
+        />
+        <div>
+          <span class="selo-marca">AMAZONCRED</span>
+          <h1>Painel Administrativo — Chamados</h1>
+          <p class="subtitulo">Controle interno de separação, envio e entrega de materiais</p>
+        </div>
       </div>
+
       <div class="acoes-topo">
         <a class="btn-topo" href="index.html">Voltar ao Estoque</a>
         <button id="btnSairAdmin" class="btn-topo oculto" type="button">Sair</button>
@@ -163,11 +214,11 @@
           placeholder="Buscar por protocolo, UMF, solicitante ou item..."
         />
         <div class="filtros-status" id="filtrosStatusAdmin">
-          <button class="filtro-btn ativo" data-status="TODOS">Todos</button>
-          <button class="filtro-btn" data-status="PENDENTE">Pendente</button>
-          <button class="filtro-btn" data-status="SEPARANDO">Separando</button>
-          <button class="filtro-btn" data-status="ENVIADO">Enviado</button>
-          <button class="filtro-btn" data-status="ENTREGUE">Entregue</button>
+          <button class="filtro-btn ativo" data-status="TODOS" type="button">Todos</button>
+          <button class="filtro-btn" data-status="PENDENTE" type="button">Pendente</button>
+          <button class="filtro-btn" data-status="SEPARANDO" type="button">Separando</button>
+          <button class="filtro-btn" data-status="ENVIADO" type="button">Enviado</button>
+          <button class="filtro-btn" data-status="ENTREGUE" type="button">Entregue</button>
         </div>
         <button id="btnRecarregarAdmin" class="btn-secundario" type="button">Atualizar Lista</button>
       </div>
@@ -184,6 +235,12 @@
       let todosChamados = [];
       let filtroStatus = "TODOS";
       let termoBusca = "";
+
+      const logoAdmin = document.getElementById("logoAdmin");
+      if (logoAdmin) {
+        logoAdmin.addEventListener("load", () => logoAdmin.classList.remove("oculto"));
+        logoAdmin.addEventListener("error", () => logoAdmin.classList.add("oculto"));
+      }
 
       const telaLogin = document.getElementById("telaLogin");
       const painelAdmin = document.getElementById("painelAdmin");
