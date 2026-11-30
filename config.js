@@ -9,7 +9,7 @@ window.ESTOQUE_CONFIG = {
   CHAMADOS_API_URL: "https://script.google.com/macros/s/AKfycbyKsp6u5pGK2T_YiBowuuLZPigkRiJKU2yKa3GKQ-8sz7QcrQ7lesxmT-MbJluX40CO3g/exec",
 
   // 4. WhatsApp corporativo (para chamados diretos dos cards)
-  WHATSAPP_NUMERO: "5591999999999",
+  WHATSAPP_NUMERO: "559191311261",
   WHATSAPP_MENSAGEM_PADRAO: "Olá! Gostaria de falar sobre o estoque.",
 
   // 5. Link de convite do seu grupo CHAMADOS no WhatsApp (ex: https://chat.whatsapp.com/...)
