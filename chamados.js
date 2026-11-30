@@ -1,35 +1,44 @@
 (function () {
   const cfg = window.ESTOQUE_CONFIG || {};
-  let listaUmfs = [];
   let itensEstoqueCache = [];
   let itensSelecionados = [];
   let ultimoResumoWhatsApp = "";
 
-  function parseCSVSimples(textoCSV) {
-    if (!textoCSV || String(textoCSV).trim().startsWith("<")) return [];
-    const linhas = textoCSV.trim().split(/\r?\n/);
+  function detectarSeparador(primeiraLinha) {
+    const virgulas = (primeiraLinha.match(/,/g) || []).length;
+    const pontoVirgula = (primeiraLinha.match(/;/g) || []).length;
+    return pontoVirgula > virgulas ? ";" : ",";
+  }
+
+  function separarLinhaCSV(linha, sep) {
+    const res = [];
+    let atual = "";
+    let aspas = false;
+    for (let i = 0; i < linha.length; i++) {
+      const ch = linha[i];
+      if (ch === '"') {
+        aspas = !aspas;
+      } else if (ch === sep && !aspas) {
+        res.push(atual.trim());
+        atual = "";
+      } else {
+        atual += ch;
+      }
+    }
+    res.push(atual.trim());
+    return res;
+  }
+
+  function parseTabelaCSV(textoCSV) {
+    if (!textoCSV) return [];
+    const limpo = String(textoCSV).replace(/^\uFEFF/, "").trim();
+    if (!limpo || limpo.startsWith("<")) return [];
+
+    const linhas = limpo.split(/\r?\n/).filter((l) => l.trim() !== "");
     if (linhas.length < 2) return [];
 
-    const separarLinha = (linha) => {
-      const resultado = [];
-      let atual = "";
-      let entreAspas = false;
-      for (let i = 0; i < linha.length; i++) {
-        const ch = linha[i];
-        if (ch === '"') {
-          entreAspas = !entreAspas;
-        } else if (ch === "," && !entreAspas) {
-          resultado.push(atual.trim());
-          atual = "";
-        } else {
-          atual += ch;
-        }
-      }
-      resultado.push(atual.trim());
-      return resultado;
-    };
-
-    return linhas.map(separarLinha);
+    const sep = detectarSeparador(linhas[0]);
+    return linhas.map((l) => separarLinhaCSV(l, sep));
   }
 
   async function carregarUmfs() {
@@ -38,24 +47,25 @@
       const url = `${cfg.UMF_CSV_URL}${cfg.UMF_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
       const resp = await fetch(url);
       const csv = await resp.text();
-      const tabela = parseCSVSimples(csv);
+      const tabela = parseTabelaCSV(csv);
       if (tabela.length < 2) return;
 
       const cabecalho = tabela[0].map((c) => c.toUpperCase());
       let idxUmf = cabecalho.indexOf("UMF");
       if (idxUmf === -1) idxUmf = 6;
 
-      listaUmfs = tabela
-        .slice(1)
-        .map((col) => col[idxUmf] || "")
-        .filter((v) => v && v.toUpperCase() !== "UMF");
+      const setUmfs = new Set();
+      tabela.slice(1).forEach((col) => {
+        const valor = (col[idxUmf] || "").trim().toUpperCase();
+        if (valor && valor !== "UMF") setUmfs.add(valor);
+      });
 
       const datalist = document.getElementById("listaUmfs");
       if (datalist) {
         datalist.innerHTML = "";
-        listaUmfs.forEach((umf) => {
+        setUmfs.forEach((umf) => {
           const opt = document.createElement("option");
-          opt.value = umf.toUpperCase();
+          opt.value = umf;
           datalist.appendChild(opt);
         });
       }
@@ -76,22 +86,31 @@
       const url = `${cfg.SHEET_CSV_URL}${cfg.SHEET_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
       const resp = await fetch(url);
       const csv = await resp.text();
-      const tabela = parseCSVSimples(csv);
+      const tabela = parseTabelaCSV(csv);
       if (tabela.length < 2) return [];
 
       const cabecalho = tabela[0].map((c) => c.toUpperCase());
-      let idxItem = cabecalho.indexOf("ITEM");
-      let idxQtd = cabecalho.indexOf("QTD");
+      let idxItem = cabecalho.findIndex((c) =>
+        ["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO"].includes(c)
+      );
+      let idxQtd = cabecalho.findIndex((c) =>
+        ["QTD", "QUANTIDADE", "SALDO", "QTDE"].includes(c)
+      );
       if (idxItem === -1) idxItem = 0;
       if (idxQtd === -1) idxQtd = 1;
 
       itensEstoqueCache = tabela
         .slice(1)
         .filter((col) => col[idxItem])
-        .map((col) => ({
-          item: col[idxItem],
-          qtd: Number(String(col[idxQtd] || "0").replace(",", ".")) || 0
-        }));
+        .map((col) => {
+          const qtdRaw = String(col[idxQtd] || "0")
+            .replace(/[^\d,.-]/g, "")
+            .replace(",", ".");
+          return {
+            item: col[idxItem].trim(),
+            qtd: Number(qtdRaw) || 0
+          };
+        });
 
       return itensEstoqueCache;
     } catch (err) {
@@ -100,7 +119,7 @@
     }
   }
 
-  async function atualizarSelectItensPorTipo(tipo, itemPreSelecionado = "") {
+  async function atualizarSelectItensPorTipo(tipo) {
     const select = document.getElementById("selectItemEstoque");
     if (!select) return;
     select.innerHTML = `<option value="">Carregando itens...</option>`;
@@ -121,8 +140,8 @@
       const ehUni = palavrasUni.some((p) => nome.includes(p));
       const ehEpi = palavrasEpi.some((p) => nome.includes(p));
 
-      if (tipo === "UNIFORME") return ehUni || (!ehUni && !ehEpi);
-      if (tipo === "EPI") return ehEpi || (!ehUni && !ehEpi);
+      if (tipo === "UNIFORME") return ehUni;
+      if (tipo === "EPI") return ehEpi;
       return true;
     });
 
@@ -131,10 +150,7 @@
     listaFinal.forEach((it) => {
       const opt = document.createElement("option");
       opt.value = it.item;
-      opt.textContent = `${it.item} (Saldo: ${it.qtd})`;
-      if (itemPreSelecionado && it.item.toUpperCase() === itemPreSelecionado.toUpperCase()) {
-        opt.selected = true;
-      }
+      opt.textContent = `${it.item} (Qtd: ${it.qtd})`;
       select.appendChild(opt);
     });
   }
@@ -167,69 +183,6 @@
     renderizarItensSelecionados();
   }
 
-  window.abrirChamadoComItem = async function (itemObj) {
-    document.getElementById("modalConsultarChamado")?.classList.add("oculto");
-    resetarFormularioChamado();
-
-    const tipoSugerido = itemObj.categoria === "UNIFORME" ? "UNIFORME" : "EPI";
-    const selectTipo = document.getElementById("selectTipo");
-    if (selectTipo) selectTipo.value = tipoSugerido;
-
-    document.getElementById("blocoItensChamado")?.classList.remove("oculto");
-    await atualizarSelectItensPorTipo(tipoSugerido, itemObj.item);
-
-    document.getElementById("modalAbrirChamado")?.classList.remove("oculto");
-  };
-
-  async function carregarRadarRecentes() {
-    const box = document.getElementById("radarLista");
-    if (!box) return;
-    if (!cfg.CHAMADOS_API_URL) {
-      box.innerHTML = `<p class="radar-vazio">Use "Consultar Chamado" no topo para acompanhar seu protocolo.</p>`;
-      return;
-    }
-
-    try {
-      const url = `${cfg.CHAMADOS_API_URL}?acao=recentes&_t=${Date.now()}`;
-      const resp = await fetch(url);
-      const texto = await resp.text();
-      if (!texto || texto.trim().startsWith("<")) {
-        box.innerHTML = `<p class="radar-vazio">Use "Consultar Chamado" no topo para acompanhar qualquer protocolo.</p>`;
-        return;
-      }
-
-      const dados = JSON.parse(texto);
-      if (!dados.ok || !Array.isArray(dados.chamados) || !dados.chamados.length) {
-        box.innerHTML = `<p class="radar-vazio">Use "Consultar Chamado" no topo para acompanhar qualquer protocolo.</p>`;
-        return;
-      }
-
-      box.innerHTML = "";
-      dados.chamados.slice(0, 6).forEach((c) => {
-        const card = document.createElement("div");
-        card.className = "radar-card";
-        card.innerHTML = `
-          <div class="radar-card-topo">
-            <span class="radar-proto">${c.protocolo}</span>
-            <span class="status-pill">${c.status || "PENDENTE"}</span>
-          </div>
-          <div class="radar-umf">${c.umf || "UMF"} • ${c.tipo || ""}</div>
-          <div class="radar-meta">${c.dataHora || ""}</div>
-        `;
-        card.addEventListener("click", () => {
-          document.getElementById("modalAbrirChamado")?.classList.add("oculto");
-          const input = document.getElementById("inputProtocoloConsulta");
-          if (input) input.value = c.protocolo;
-          document.getElementById("modalConsultarChamado")?.classList.remove("oculto");
-          document.getElementById("formConsultaProtocolo")?.dispatchEvent(new Event("submit"));
-        });
-        box.appendChild(card);
-      });
-    } catch (_) {
-      box.innerHTML = `<p class="radar-vazio">Use "Consultar Chamado" no topo para acompanhar qualquer protocolo.</p>`;
-    }
-  }
-
   document.querySelectorAll(".texto-maiusculo").forEach((campo) => {
     campo.addEventListener("input", () => {
       campo.value = campo.value.toUpperCase();
@@ -239,6 +192,7 @@
   document.getElementById("btnAbrirChamado")?.addEventListener("click", () => {
     document.getElementById("modalConsultarChamado")?.classList.add("oculto");
     resetarFormularioChamado();
+    carregarUmfs();
     carregarItensParaChamado();
     document.getElementById("modalAbrirChamado")?.classList.remove("oculto");
   });
@@ -363,7 +317,6 @@
 
       document.getElementById("formChamado")?.classList.add("oculto");
       document.getElementById("resultadoChamado")?.classList.remove("oculto");
-      carregarRadarRecentes();
     } catch (err) {
       alert("Erro ao finalizar chamado: " + err.message);
     } finally {
@@ -416,9 +369,6 @@
     }
   });
 
-  document.getElementById("btnAtualizarRadar")?.addEventListener("click", carregarRadarRecentes);
-
   carregarUmfs();
   carregarItensParaChamado();
-  carregarRadarRecentes();
 })();
