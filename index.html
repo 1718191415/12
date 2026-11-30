@@ -46,7 +46,7 @@
     <section id="gradeItens" class="grade-itens"></section>
   </main>
 
-  <!-- Modal de Foto/Vídeo dos Itens -->
+  <!-- 1. Modal de Foto/Vídeo dos Itens -->
   <div id="modalMidia" class="modal oculto" aria-hidden="true">
     <div class="modal-box">
       <button id="fecharModal" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
@@ -55,7 +55,7 @@
     </div>
   </div>
 
-  <!-- Modal: ABRIR CHAMADO -->
+  <!-- 2. Modal: ABRIR CHAMADO -->
   <div id="modalAbrirChamado" class="modal oculto" aria-hidden="true">
     <div class="modal-box modal-grande">
       <button id="fecharModalChamado" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
@@ -118,7 +118,6 @@
           />
         </div>
 
-        <!-- Área liberada após escolher EPI ou UNIFORME -->
         <div id="blocoItensChamado" class="bloco-itens oculto">
           <label>Selecione o material desejado *</label>
           <div class="linha-add-item">
@@ -145,8 +144,6 @@
       </form>
 
       <!-- Tela de confirmação após finalizar -->
-      <!-- Tela de confirmação após finalizar -->
-     <!-- Tela de confirmação após finalizar -->
       <div id="resultadoChamado" class="resultado-box oculto">
         <div class="protocolo-destaque">
           <span>PROTOCOLO GERADO</span>
@@ -168,7 +165,10 @@
           </button>
         </div>
       </div>
-  <!-- Modal: CONSULTAR CHAMADO -->
+    </div>
+  </div>
+
+  <!-- 3. Modal: CONSULTAR CHAMADO (independente, fora do modal acima) -->
   <div id="modalConsultarChamado" class="modal oculto" aria-hidden="true">
     <div class="modal-box">
       <button id="fecharModalConsulta" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
