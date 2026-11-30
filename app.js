@@ -5,7 +5,8 @@
     itens: [],
     busca: "",
     categoria: "TODOS",
-    status: "TODOS"
+    status: "TODOS",
+    erroCarregamento: ""
   });
 
   const textoAviso = document.getElementById("textoAvisoOperacao");
@@ -25,13 +26,12 @@
   function atualizarDataHoraPainel() {
     const el = document.getElementById("ultimaAtualizacao");
     if (!el) return;
-    const agora = new Date();
-    el.textContent = agora.toLocaleString("pt-BR");
+    el.textContent = new Date().toLocaleString("pt-BR");
   }
 
-  function detectarSeparador(primeiraLinha) {
-    const virgulas = (primeiraLinha.match(/,/g) || []).length;
-    const pontoVirgula = (primeiraLinha.match(/;/g) || []).length;
+  function detectarSeparador(linha) {
+    const virgulas = (linha.match(/,/g) || []).length;
+    const pontoVirgula = (linha.match(/;/g) || []).length;
     return pontoVirgula > virgulas ? ";" : ",";
   }
 
@@ -42,7 +42,12 @@
     for (let i = 0; i < linha.length; i++) {
       const ch = linha[i];
       if (ch === '"') {
-        aspas = !aspas;
+        if (aspas && linha[i + 1] === '"') {
+          atual += '"';
+          i++;
+        } else {
+          aspas = !aspas;
+        }
       } else if (ch === sep && !aspas) {
         res.push(atual.trim());
         atual = "";
@@ -57,7 +62,7 @@
   function parseCSV(textoCSV) {
     if (!textoCSV) return [];
     const limpo = String(textoCSV).replace(/^\uFEFF/, "").trim();
-    if (!limpo || limpo.startsWith("<")) return [];
+    if (!limpo || limpo.startsWith("<!DOCTYPE") || limpo.startsWith("<html")) return [];
 
     const linhas = limpo.split(/\r?\n/).filter((l) => l.trim() !== "");
     if (linhas.length < 2) return [];
@@ -66,13 +71,14 @@
     const cabecalho = separarLinhaCSV(linhas[0], sep).map((c) => c.toUpperCase());
 
     let idxItem = cabecalho.findIndex((c) =>
-      ["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO"].includes(c)
+      ["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO", "NOME"].includes(c)
     );
     let idxQtd = cabecalho.findIndex((c) =>
-      ["QTD", "QUANTIDADE", "SALDO", "QTDE"].includes(c)
+      ["QTD", "QUANTIDADE", "SALDO", "QTDE", "ESTOQUE", "TOTAL"].includes(c)
     );
+
     if (idxItem === -1) idxItem = 0;
-    if (idxQtd === -1) idxQtd = 1;
+    if (idxQtd === -1) idxQtd = cabecalho.length > 1 ? 1 : 0;
 
     const limiteBaixo = Number(cfg.LIMITE_ESTOQUE_BAIXO ?? 5);
 
@@ -81,9 +87,15 @@
       .map((colsRaw) => {
         const cols = separarLinhaCSV(colsRaw, sep);
         const item = (cols[idxItem] || "").trim();
-        if (!item || item.length > 150) return null;
+        if (!item) return null;
 
-        const qtdTexto = String(cols[idxQtd] || "0")
+        const cabUpper = item.toUpperCase();
+        if (["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO"].includes(cabUpper)) {
+          return null;
+        }
+
+        const qtdTexto = String(cols[idxQtd] ?? "0")
+          .replace(/\s+/g, "")
           .replace(/[^\d,.-]/g, "")
           .replace(",", ".");
         const qtdNum = Number(qtdTexto);
@@ -125,6 +137,7 @@
     const titulo = document.getElementById("modalTitulo");
     const conteudo = document.getElementById("modalConteudo");
 
+    if (!modal || !titulo || !conteudo) return;
     titulo.textContent = `${itemObj.item} — Qtd: ${itemObj.qtd}`;
 
     let html = "";
@@ -148,6 +161,11 @@
   function renderizarGrade() {
     const grade = document.getElementById("gradeItens");
     if (!grade) return;
+
+    if (!estado.itens.length && estado.erroCarregamento) {
+      grade.innerHTML = `<p style="color:#991b1b;font-weight:600;">${estado.erroCarregamento}</p>`;
+      return;
+    }
 
     const filtrados = estado.itens.filter((it) => {
       const bateBusca = !estado.busca || it.item.toUpperCase().includes(estado.busca);
@@ -196,19 +214,33 @@
   }
 
   async function carregarEstoque() {
-    if (!cfg.SHEET_CSV_URL) return;
+    estado.erroCarregamento = "";
+    if (!cfg.SHEET_CSV_URL) {
+      estado.erroCarregamento = "Link da planilha de estoque não configurado em config.js.";
+      atualizarDataHoraPainel();
+      renderizarGrade();
+      return;
+    }
+
     try {
       const url = `${cfg.SHEET_CSV_URL}${cfg.SHEET_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
       const resp = await fetch(url);
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
       const csv = await resp.text();
       const parsed = parseCSV(csv);
-      if (parsed.length > 0) {
-        estado.itens = parsed;
+      estado.itens = parsed;
+      if (!parsed.length) {
+        estado.erroCarregamento =
+          "Não foi possível ler itens da planilha CSV. Verifique se a aba ESTOQUE está publicada como CSV.";
       }
       atualizarDataHoraPainel();
       renderizarGrade();
     } catch (err) {
       console.error("Erro ao carregar estoque:", err);
+      estado.erroCarregamento =
+        "Erro ao buscar dados da planilha de estoque. Tente clicar em 'Atualizar agora'.";
       atualizarDataHoraPainel();
       renderizarGrade();
     }
