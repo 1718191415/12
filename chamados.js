@@ -6,6 +6,7 @@
   let ultimoResumoWhatsApp = "";
 
   function parseCSVSimples(textoCSV) {
+    if (!textoCSV || String(textoCSV).trim().startsWith("<")) return [];
     const linhas = textoCSV.trim().split(/\r?\n/);
     if (linhas.length < 2) return [];
 
@@ -101,6 +102,7 @@
 
   async function atualizarSelectItensPorTipo(tipo, itemPreSelecionado = "") {
     const select = document.getElementById("selectItemEstoque");
+    if (!select) return;
     select.innerHTML = `<option value="">Carregando itens...</option>`;
 
     const todosItens = await carregarItensParaChamado();
@@ -111,8 +113,8 @@
       return;
     }
 
-    const palavrasUni = (cfg.PALAVRAS_UNIFORME || []).map((p) => p.toUpperCase());
-    const palavrasEpi = (cfg.PALAVRAS_EPI || []).map((p) => p.toUpperCase());
+    const palavrasUni = (cfg.PALAVRAS_UNIFORME || []).map((p) => String(p).toUpperCase());
+    const palavrasEpi = (cfg.PALAVRAS_EPI || []).map((p) => String(p).toUpperCase());
 
     const filtrados = todosItens.filter((it) => {
       const nome = it.item.toUpperCase();
@@ -139,6 +141,7 @@
 
   function renderizarItensSelecionados() {
     const ul = document.getElementById("listaItensSelecionados");
+    if (!ul) return;
     ul.innerHTML = "";
     itensSelecionados.forEach((entry, idx) => {
       const li = document.createElement("li");
@@ -155,40 +158,49 @@
   }
 
   function resetarFormularioChamado() {
-    document.getElementById("formChamado").reset();
-    document.getElementById("formChamado").classList.remove("oculto");
-    document.getElementById("resultadoChamado").classList.add("oculto");
-    document.getElementById("blocoItensChamado").classList.add("oculto");
+    const form = document.getElementById("formChamado");
+    if (form) form.reset();
+    form?.classList.remove("oculto");
+    document.getElementById("resultadoChamado")?.classList.add("oculto");
+    document.getElementById("blocoItensChamado")?.classList.add("oculto");
     itensSelecionados = [];
     renderizarItensSelecionados();
   }
 
-  // Abre o modal já sugerindo o tipo e o item clicado em um card
   window.abrirChamadoComItem = async function (itemObj) {
-    document.getElementById("modalConsultarChamado").classList.add("oculto");
+    document.getElementById("modalConsultarChamado")?.classList.add("oculto");
     resetarFormularioChamado();
 
     const tipoSugerido = itemObj.categoria === "UNIFORME" ? "UNIFORME" : "EPI";
     const selectTipo = document.getElementById("selectTipo");
-    selectTipo.value = tipoSugerido;
+    if (selectTipo) selectTipo.value = tipoSugerido;
 
-    document.getElementById("blocoItensChamado").classList.remove("oculto");
+    document.getElementById("blocoItensChamado")?.classList.remove("oculto");
     await atualizarSelectItensPorTipo(tipoSugerido, itemObj.item);
 
-    document.getElementById("modalAbrirChamado").classList.remove("oculto");
+    document.getElementById("modalAbrirChamado")?.classList.remove("oculto");
   };
 
   async function carregarRadarRecentes() {
     const box = document.getElementById("radarLista");
-    if (!box || !cfg.CHAMADOS_API_URL) return;
+    if (!box) return;
+    if (!cfg.CHAMADOS_API_URL) {
+      box.innerHTML = `<p class="radar-vazio">Use "Consultar Chamado" no topo para acompanhar seu protocolo.</p>`;
+      return;
+    }
 
     try {
       const url = `${cfg.CHAMADOS_API_URL}?acao=recentes&_t=${Date.now()}`;
       const resp = await fetch(url);
-      const dados = await resp.json();
+      const texto = await resp.text();
+      if (!texto || texto.trim().startsWith("<")) {
+        box.innerHTML = `<p class="radar-vazio">Use "Consultar Chamado" no topo para acompanhar qualquer protocolo.</p>`;
+        return;
+      }
 
+      const dados = JSON.parse(texto);
       if (!dados.ok || !Array.isArray(dados.chamados) || !dados.chamados.length) {
-        box.innerHTML = `<p class="radar-vazio">Nenhuma movimentação recente para exibir no momento.</p>`;
+        box.innerHTML = `<p class="radar-vazio">Use "Consultar Chamado" no topo para acompanhar qualquer protocolo.</p>`;
         return;
       }
 
@@ -196,7 +208,6 @@
       dados.chamados.slice(0, 6).forEach((c) => {
         const card = document.createElement("div");
         card.className = "radar-card";
-        card.title = "Clique para consultar este protocolo";
         card.innerHTML = `
           <div class="radar-card-topo">
             <span class="radar-proto">${c.protocolo}</span>
@@ -206,10 +217,11 @@
           <div class="radar-meta">${c.dataHora || ""}</div>
         `;
         card.addEventListener("click", () => {
-          document.getElementById("modalAbrirChamado").classList.add("oculto");
-          document.getElementById("inputProtocoloConsulta").value = c.protocolo;
-          document.getElementById("modalConsultarChamado").classList.remove("oculto");
-          document.getElementById("formConsultaProtocolo").dispatchEvent(new Event("submit"));
+          document.getElementById("modalAbrirChamado")?.classList.add("oculto");
+          const input = document.getElementById("inputProtocoloConsulta");
+          if (input) input.value = c.protocolo;
+          document.getElementById("modalConsultarChamado")?.classList.remove("oculto");
+          document.getElementById("formConsultaProtocolo")?.dispatchEvent(new Event("submit"));
         });
         box.appendChild(card);
       });
@@ -224,44 +236,46 @@
     });
   });
 
-  document.getElementById("btnAbrirChamado").addEventListener("click", () => {
-    document.getElementById("modalConsultarChamado").classList.add("oculto");
+  document.getElementById("btnAbrirChamado")?.addEventListener("click", () => {
+    document.getElementById("modalConsultarChamado")?.classList.add("oculto");
     resetarFormularioChamado();
     carregarItensParaChamado();
-    document.getElementById("modalAbrirChamado").classList.remove("oculto");
+    document.getElementById("modalAbrirChamado")?.classList.remove("oculto");
   });
 
-  document.getElementById("fecharModalChamado").addEventListener("click", () => {
-    document.getElementById("modalAbrirChamado").classList.add("oculto");
+  document.getElementById("fecharModalChamado")?.addEventListener("click", () => {
+    document.getElementById("modalAbrirChamado")?.classList.add("oculto");
   });
 
-  document.getElementById("btnConsultarChamado").addEventListener("click", () => {
-    document.getElementById("modalAbrirChamado").classList.add("oculto");
-    document.getElementById("resultadoConsulta").innerHTML = "";
-    document.getElementById("inputProtocoloConsulta").value = "";
-    document.getElementById("modalConsultarChamado").classList.remove("oculto");
+  document.getElementById("btnConsultarChamado")?.addEventListener("click", () => {
+    document.getElementById("modalAbrirChamado")?.classList.add("oculto");
+    const res = document.getElementById("resultadoConsulta");
+    if (res) res.innerHTML = "";
+    const inp = document.getElementById("inputProtocoloConsulta");
+    if (inp) inp.value = "";
+    document.getElementById("modalConsultarChamado")?.classList.remove("oculto");
   });
 
-  document.getElementById("fecharModalConsulta").addEventListener("click", () => {
-    document.getElementById("modalConsultarChamado").classList.add("oculto");
+  document.getElementById("fecharModalConsulta")?.addEventListener("click", () => {
+    document.getElementById("modalConsultarChamado")?.classList.add("oculto");
   });
 
-  document.getElementById("selectTipo").addEventListener("change", (e) => {
+  document.getElementById("selectTipo")?.addEventListener("change", (e) => {
     const tipo = e.target.value;
     const bloco = document.getElementById("blocoItensChamado");
     if (!tipo) {
-      bloco.classList.add("oculto");
+      bloco?.classList.add("oculto");
       return;
     }
-    bloco.classList.remove("oculto");
+    bloco?.classList.remove("oculto");
     atualizarSelectItensPorTipo(tipo);
   });
 
-  document.getElementById("btnAdicionarItem").addEventListener("click", () => {
+  document.getElementById("btnAdicionarItem")?.addEventListener("click", () => {
     const select = document.getElementById("selectItemEstoque");
     const qtdInput = document.getElementById("inputQtdItem");
-    const item = select.value;
-    const qtd = Math.max(1, Number(qtdInput.value || 1));
+    const item = select?.value || "";
+    const qtd = Math.max(1, Number(qtdInput?.value || 1));
 
     if (!item) {
       alert("Selecione um item antes de adicionar.");
@@ -275,15 +289,15 @@
       itensSelecionados.push({ item, qtd });
     }
 
-    select.value = "";
-    qtdInput.value = 1;
+    if (select) select.value = "";
+    if (qtdInput) qtdInput.value = 1;
     renderizarItensSelecionados();
   });
 
-  document.getElementById("btnLimparChamado").addEventListener("click", resetarFormularioChamado);
-  document.getElementById("btnNovoChamado").addEventListener("click", resetarFormularioChamado);
+  document.getElementById("btnLimparChamado")?.addEventListener("click", resetarFormularioChamado);
+  document.getElementById("btnNovoChamado")?.addEventListener("click", resetarFormularioChamado);
 
-  document.getElementById("formChamado").addEventListener("submit", async (e) => {
+  document.getElementById("formChamado")?.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     if (!itensSelecionados.length) {
@@ -292,14 +306,20 @@
     }
 
     const btn = document.getElementById("btnFinalizarChamado");
-    btn.disabled = true;
-    btn.textContent = "Gerando protocolo...";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Gerando protocolo...";
+    }
 
-    const umf = document.getElementById("inputUmf").value.trim().toUpperCase();
-    const solicitante = document.getElementById("inputSolicitante").value.trim().toUpperCase();
-    const tipo = document.getElementById("selectTipo").value.trim().toUpperCase();
-    const beneficiario = document.getElementById("inputBeneficiario").value.trim().toUpperCase();
-    const funcao = document.getElementById("inputFuncao").value.trim().toUpperCase();
+    const umf = (document.getElementById("inputUmf")?.value || "").trim().toUpperCase();
+    const solicitante = (document.getElementById("inputSolicitante")?.value || "")
+      .trim()
+      .toUpperCase();
+    const tipo = (document.getElementById("selectTipo")?.value || "").trim().toUpperCase();
+    const beneficiario = (document.getElementById("inputBeneficiario")?.value || "")
+      .trim()
+      .toUpperCase();
+    const funcao = (document.getElementById("inputFuncao")?.value || "").trim().toUpperCase();
     const itensTexto = itensSelecionados.map((i) => `${i.qtd}x ${i.item}`).join(" | ");
 
     try {
@@ -322,7 +342,8 @@
         throw new Error(dados.erro || "Falha ao registrar chamado.");
       }
 
-      document.getElementById("numeroProtocoloGerado").textContent = dados.protocolo;
+      const protoEl = document.getElementById("numeroProtocoloGerado");
+      if (protoEl) protoEl.textContent = dados.protocolo;
 
       ultimoResumoWhatsApp =
         `*CHAMADO SOLICITADO*\n` +
@@ -340,28 +361,30 @@
         btnZapPronto.href = `https://wa.me/${numDestino}?text=${encodeURIComponent(ultimoResumoWhatsApp)}`;
       }
 
-      document.getElementById("formChamado").classList.add("oculto");
-      document.getElementById("resultadoChamado").classList.remove("oculto");
+      document.getElementById("formChamado")?.classList.add("oculto");
+      document.getElementById("resultadoChamado")?.classList.remove("oculto");
       carregarRadarRecentes();
     } catch (err) {
       alert("Erro ao finalizar chamado: " + err.message);
     } finally {
-      btn.disabled = false;
-      btn.textContent = "Finalizar Chamado";
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Finalizar Chamado";
+      }
     }
   });
 
-  const btnFecharJanela = document.getElementById("btnFecharJanelaChamado");
-  if (btnFecharJanela) {
-    btnFecharJanela.addEventListener("click", () => {
-      document.getElementById("modalAbrirChamado").classList.add("oculto");
-    });
-  }
+  document.getElementById("btnFecharJanelaChamado")?.addEventListener("click", () => {
+    document.getElementById("modalAbrirChamado")?.classList.add("oculto");
+  });
 
-  document.getElementById("formConsultaProtocolo").addEventListener("submit", async (e) => {
+  document.getElementById("formConsultaProtocolo")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const protocolo = document.getElementById("inputProtocoloConsulta").value.trim().toUpperCase();
+    const protocolo = (document.getElementById("inputProtocoloConsulta")?.value || "")
+      .trim()
+      .toUpperCase();
     const box = document.getElementById("resultadoConsulta");
+    if (!box) return;
 
     box.innerHTML = `<p>Buscando protocolo <strong>${protocolo}</strong>...</p>`;
 
@@ -393,10 +416,7 @@
     }
   });
 
-  const btnAtualizarRadar = document.getElementById("btnAtualizarRadar");
-  if (btnAtualizarRadar) {
-    btnAtualizarRadar.addEventListener("click", carregarRadarRecentes);
-  }
+  document.getElementById("btnAtualizarRadar")?.addEventListener("click", carregarRadarRecentes);
 
   carregarUmfs();
   carregarItensParaChamado();
