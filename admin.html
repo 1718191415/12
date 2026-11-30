@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel Admin — Gestão de Chamados</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .login-box {
+      max-width: 400px;
+      margin: 60px auto;
+      background: #fff;
+      border: 1px solid var(--borda);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+      text-align: center;
+    }
+    .login-box h2 {
+      margin-bottom: 6px;
+      color: var(--primaria);
+    }
+    .login-box p {
+      font-size: 0.9rem;
+      color: var(--texto-suave);
+      margin-bottom: 18px;
+    }
+    .login-box input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+      font-size: 1rem;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .login-box button {
+      width: 100%;
+      border: none;
+      cursor: pointer;
+    }
+    .erro-login {
+      color: #991b1b;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-top: 10px;
+    }
+    .admin-lista {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .chamado-admin-card {
+      background: #fff;
+      border: 1px solid var(--borda);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .chamado-admin-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--borda);
+      padding-bottom: 10px;
+    }
+    .proto-badge {
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--primaria);
+    }
+    .data-badge {
+      font-size: 0.82rem;
+      color: var(--texto-suave);
+    }
+    .chamado-dados {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px;
+      font-size: 0.9rem;
+    }
+    .chamado-itens-box {
+      background: #f8fafc;
+      border: 1px solid var(--borda);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+    }
+    .chamado-controles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 4px;
+    }
+    .chamado-controles select,
+    .chamado-controles input {
+      padding: 9px 12px;
+      border: 1px solid var(--borda);
+      border-radius: 9px;
+      font-size: 0.9rem;
+    }
+    .chamado-controles input {
+      flex: 1 1 240px;
+    }
+    .chamado-controles button {
+      border: none;
+      cursor: pointer;
+    }
+    .status-tag {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+    .st-PENDENTE { background: #fef3c7; color: #92400e; }
+    .st-SEPARANDO { background: #dbeafe; color: #1e40af; }
+    .st-ENVIADO { background: #e0e7ff; color: #3730a3; }
+    .st-ENTREGUE { background: #dcfce7; color: #166534; }
+    .oculto { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo">
+      <div>
+        <h1>Painel Administrativo — Chamados</h1>
+        <p class="subtitulo">Controle interno de separação, envio e entrega de materiais</p>
+      </div>
+      <div class="acoes-topo">
+        <a class="btn-topo" href="index.html">Voltar ao Estoque</a>
+        <button id="btnSairAdmin" class="btn-topo oculto" type="button">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Tela de Login PIN -->
+    <section id="telaLogin" class="login-box">
+      <h2>Acesso Restrito</h2>
+      <p>Digite sua senha de administrador para gerenciar os chamados.</p>
+      <form id="formLoginAdmin">
+        <input type="password" id="inputSenhaAdmin" placeholder="Senha / PIN" required />
+        <button type="submit" class="btn-whatsapp">Entrar no Painel</button>
+      </form>
+      <div id="msgErroLogin" class="erro-login"></div>
+    </section>
+
+    <!-- Painel Principal (liberado após login) -->
+    <section id="painelAdmin" class="oculto">
+      <div class="resumo-grid" id="resumoChamadosAdmin"></div>
+
+      <div class="controles">
+        <input
+          type="search"
+          id="buscaAdmin"
+          class="input-busca"
+          placeholder="Buscar por protocolo, UMF, solicitante ou item..."
+        />
+        <div class="filtros-status" id="filtrosStatusAdmin">
+          <button class="filtro-btn ativo" data-status="TODOS">Todos</button>
+          <button class="filtro-btn" data-status="PENDENTE">Pendente</button>
+          <button class="filtro-btn" data-status="SEPARANDO">Separando</button>
+          <button class="filtro-btn" data-status="ENVIADO">Enviado</button>
+          <button class="filtro-btn" data-status="ENTREGUE">Entregue</button>
+        </div>
+        <button id="btnRecarregarAdmin" class="btn-secundario" type="button">Atualizar Lista</button>
+      </div>
+
+      <div id="listaChamadosAdmin" class="admin-lista"></div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      const cfg = window.ESTOQUE_CONFIG || {};
+      let senhaAtual = sessionStorage.getItem("ADMIN_PIN_ESTOQUE") || "";
+      let todosChamados = [];
+      let filtroStatus = "TODOS";
+      let termoBusca = "";
+
+      const telaLogin = document.getElementById("telaLogin");
+      const painelAdmin = document.getElementById("painelAdmin");
+      const btnSair = document.getElementById("btnSairAdmin");
+
+      async function carregarChamadosAdmin(senhaTestar) {
+        const msgErro = document.getElementById("msgErroLogin");
+        msgErro.textContent = "";
+
+        try {
+          const url = `${cfg.CHAMADOS_API_URL}?acao=listar&senha=${encodeURIComponent(senhaTestar)}&_t=${Date.now()}`;
+          const resp = await fetch(url);
+          const dados = await resp.json();
+
+          if (!dados.ok) {
+            sessionStorage.removeItem("ADMIN_PIN_ESTOQUE");
+            msgErro.textContent = dados.erro || "Senha incorreta.";
+            return false;
+          }
+
+          senhaAtual = senhaTestar;
+          sessionStorage.setItem("ADMIN_PIN_ESTOQUE", senhaAtual);
+          todosChamados = dados.chamados || [];
+
+          telaLogin.classList.add("oculto");
+          painelAdmin.classList.remove("oculto");
+          btnSair.classList.remove("oculto");
+
+          renderizarResumo();
+          renderizarLista();
+          return true;
+        } catch (err) {
+          msgErro.textContent = "Erro de conexão: " + err.message;
+          return false;
+        }
+      }
+
+      function renderizarResumo() {
+        const total = todosChamados.length;
+        const pendentes = todosChamados.filter((c) => c.status === "PENDENTE").length;
+        const separando = todosChamados.filter((c) => c.status === "SEPARANDO").length;
+        const enviados = todosChamados.filter((c) => c.status === "ENVIADO").length;
+        const entregues = todosChamados.filter((c) => c.status === "ENTREGUE").length;
+
+        document.getElementById("resumoChamadosAdmin").innerHTML = `
+          <div class="card-resumo"><span>TOTAL DE CHAMADOS</span><strong>${total}</strong></div>
+          <div class="card-resumo"><span>PENDENTES</span><strong>${pendentes}</strong></div>
+          <div class="card-resumo"><span>SEPARANDO / ENVIADO</span><strong>${separando + enviados}</strong></div>
+          <div class="card-resumo"><span>ENTREGUES</span><strong>${entregues}</strong></div>
+        `;
+      }
+
+      function renderizarLista() {
+        const container = document.getElementById("listaChamadosAdmin");
+        const filtrados = todosChamados.filter((c) => {
+          const bateStatus = filtroStatus === "TODOS" || c.status === filtroStatus;
+          const texto = `${c.protocolo} ${c.umf} ${c.solicitante} ${c.beneficiario} ${c.itens}`.toUpperCase();
+          const bateBusca = !termoBusca || texto.includes(termoBusca);
+          return bateStatus && bateBusca;
+        });
+
+        if (!filtrados.length) {
+          container.innerHTML = `<div class="chamado-admin-card">Nenhum chamado encontrado neste filtro.</div>`;
+          return;
+        }
+
+        container.innerHTML = "";
+        filtrados.forEach((c) => {
+          const card = document.createElement("div");
+          card.className = "chamado-admin-card";
+          card.innerHTML = `
+            <div class="chamado-admin-topo">
+              <div>
+                <span class="proto-badge">${c.protocolo}</span>
+                <span class="data-badge"> • ${c.dataHora}</span>
+              </div>
+              <span class="status-tag st-${c.status}">${c.status}</span>
+            </div>
+
+            <div class="chamado-dados">
+              <div><strong>UMF:</strong> ${c.umf}</div>
+              <div><strong>Tipo:</strong> ${c.tipo}</div>
+              <div><strong>Solicitante:</strong> ${c.solicitante}</div>
+              <div><strong>Para quem:</strong> ${c.beneficiario} (${c.funcao})</div>
+            </div>
+
+            <div class="chamado-itens-box">
+              <strong>Itens solicitados:</strong> ${c.itens}
+            </div>
+
+            <div class="chamado-controles">
+              <select class="select-novo-status">
+                <option value="PENDENTE" ${c.status === "PENDENTE" ? "selected" : ""}>PENDENTE</option>
+                <option value="SEPARANDO" ${c.status === "SEPARANDO" ? "selected" : ""}>SEPARANDO</option>
+                <option value="ENVIADO" ${c.status === "ENVIADO" ? "selected" : ""}>ENVIADO</option>
+                <option value="ENTREGUE" ${c.status === "ENTREGUE" ? "selected" : ""}>ENTREGUE</option>
+              </select>
+              <input
+                type="text"
+                class="input-obs-admin"
+                placeholder="Observação opcional (ex: Saiu na rota, entregue...)"
+                value="${(c.observacao || "").replace(/"/g, "&quot;")}"
+              />
+              <button type="button" class="btn-whatsapp btn-salvar-status">Salvar Status</button>
+            </div>
+          `;
+
+          const btnSalvar = card.querySelector(".btn-salvar-status");
+          btnSalvar.addEventListener("click", async () => {
+            const novoStatus = card.querySelector(".select-novo-status").value;
+            const novaObs = card.querySelector(".input-obs-admin").value.trim();
+
+            btnSalvar.disabled = true;
+            btnSalvar.textContent = "Salvando...";
+
+            try {
+              const resp = await fetch(cfg.CHAMADOS_API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({
+                  acao: "atualizar",
+                  senha: senhaAtual,
+                  protocolo: c.protocolo,
+                  status: novoStatus,
+                  observacao: novaObs
+                })
+              });
+              const res = await resp.json();
+              if (!res.ok) throw new Error(res.erro || "Falha ao atualizar.");
+
+              c.status = novoStatus;
+              c.observacao = novaObs;
+              renderizarResumo();
+              renderizarLista();
+            } catch (err) {
+              alert("Erro ao atualizar: " + err.message);
+              btnSalvar.disabled = false;
+              btnSalvar.textContent = "Salvar Status";
+            }
+          });
+
+          container.appendChild(card);
+        });
+      }
+
+      document.getElementById("formLoginAdmin").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const senha = document.getElementById("inputSenhaAdmin").value.trim();
+        await carregarChamadosAdmin(senha);
+      });
+
+      document.getElementById("btnSairAdmin").addEventListener("click", () => {
+        sessionStorage.removeItem("ADMIN_PIN_ESTOQUE");
+        location.reload();
+      });
+
+      document.getElementById("btnRecarregarAdmin").addEventListener("click", () => {
+        carregarChamadosAdmin(senhaAtual);
+      });
+
+      document.getElementById("buscaAdmin").addEventListener("input", (e) => {
+        termoBusca = e.target.value.trim().toUpperCase();
+        renderizarLista();
+      });
+
+      document.querySelectorAll("#filtrosStatusAdmin .filtro-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#filtrosStatusAdmin .filtro-btn").forEach((b) => b.classList.remove("ativo"));
+          btn.classList.add("ativo");
+          filtroStatus = btn.dataset.status;
+          renderizarLista();
+        });
+      });
+
+      if (senhaAtual) {
+        carregarChamadosAdmin(senhaAtual);
+      }
+    })();
+  </script>
+</body>
+</html>
