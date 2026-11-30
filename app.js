@@ -1,255 +1,239 @@
-const cfg = window.ESTOQUE_CONFIG || {};
+(function () {
+  const cfg = window.ESTOQUE_CONFIG || {};
 
-const estado = window.estado = {
-  itens: [],
-  busca: "",
-  status: "TODOS"
-};
+  const estado = (window.estado = {
+    itens: [],
+    busca: "",
+    categoria: "TODOS",
+    status: "TODOS"
+  });
 
-// Dados de exemplo caso o link da planilha ainda não tenha sido colado no config.js
-const DADOS_EXEMPLO = [
-  { item: "COLETE M", qtd: 20, ultimaSaida: "-", ultimaEntrada: "26/11/2026", status: "OK" },
-  { item: "SOCIAL M P", qtd: 4, ultimaSaida: "-", ultimaEntrada: "26/11/2026", status: "ESTOQUE BAIXO" },
-  { item: "SOCIAL F P", qtd: 0, ultimaSaida: "-", ultimaEntrada: "26/11/2026", status: "ZERADO / CRÍTICO" }
-];
+  // Preenche aviso operacional e link geral do WhatsApp
+  const textoAviso = document.getElementById("textoAvisoOperacao");
+  if (textoAviso) {
+    textoAviso.textContent =
+      cfg.AVISO_OPERACAO ||
+      "Confira o saldo disponível antes de abrir o chamado e guarde o número do protocolo.";
+  }
 
-function montarLinkWhatsApp(mensagem) {
-  const numero = (cfg.WHATSAPP_NUMERO || "").replace(/\D/g, "");
-  const texto = encodeURIComponent(mensagem || "Olá!");
-  return numero ? `https://wa.me/${numero}?text=${texto}` : "#";
-}
-
-function renderizarCabecalho() {
   const btnZapGeral = document.getElementById("btnWhatsappGeral");
-  btnZapGeral.href = montarLinkWhatsApp(cfg.WHATSAPP_MENSAGEM_PADRAO);
-
-  const containerLinks = document.getElementById("linksUteis");
-  containerLinks.innerHTML = "";
-  (cfg.LINKS_UTEIS || []).forEach((itemLink) => {
-    const a = document.createElement("a");
-    a.className = "link-util";
-    a.href = itemLink.url;
-    a.target = "_blank";
-    a.rel = "noopener";
-    a.textContent = itemLink.label;
-    containerLinks.appendChild(a);
-  });
-}
-
-function normalizarStatus(statusTexto, qtd) {
-  const s = (statusTexto || "").toUpperCase();
-  if (s.includes("ZERADO") || s.includes("CRÍTICO") || s.includes("CRITICO") || qtd <= 0) {
-    return "ZERADO";
+  if (btnZapGeral) {
+    const num = (cfg.WHATSAPP_NUMERO || "").replace(/\D/g, "");
+    const msg = encodeURIComponent(cfg.WHATSAPP_MENSAGEM_PADRAO || "Olá! Gostaria de falar sobre o estoque.");
+    btnZapGeral.href = `https://wa.me/${num}?text=${msg}`;
   }
-  const limite = Number(cfg.LIMITE_ESTOQUE_BAIXO ?? 5);
-  if (s.includes("BAIXO") || qtd <= limite) {
-    return "BAIXO";
-  }
-  return "OK";
-}
 
-function parseCSV(textoCSV) {
-  const linhas = textoCSV.trim().split(/\r?\n/);
-  if (linhas.length < 2) return [];
+  function parseCSV(textoCSV) {
+    const linhas = textoCSV.trim().split(/\r?\n/);
+    if (linhas.length < 2) return [];
 
-  const separarLinha = (linha) => {
-    const resultado = [];
-    let atual = "";
-    let entreAspas = false;
-    for (let i = 0; i < linha.length; i++) {
-      const ch = linha[i];
-      if (ch === '"') {
-        entreAspas = !entreAspas;
-      } else if (ch === "," && !entreAspas) {
-        resultado.push(atual.trim());
-        atual = "";
-      } else {
-        atual += ch;
+    const separarLinha = (linha) => {
+      const res = [];
+      let atual = "";
+      let aspas = false;
+      for (let i = 0; i < linha.length; i++) {
+        const ch = linha[i];
+        if (ch === '"') {
+          aspas = !aspas;
+        } else if (ch === "," && !aspas) {
+          res.push(atual.trim());
+          atual = "";
+        } else {
+          atual += ch;
+        }
       }
-    }
-    resultado.push(atual.trim());
-    return resultado;
-  };
+      res.push(atual.trim());
+      return res;
+    };
 
-  const cabecalhos = separarLinha(linhas[0]).map((c) => c.toUpperCase());
-  const idxItem = cabecalhos.indexOf("ITEM");
-  const idxQtd = cabecalhos.indexOf("QTD");
-  const idxUltSaida = cabecalhos.findIndex((c) => c.includes("ULTIMA SAIDA"));
-  const idxUltEntrada = cabecalhos.findIndex((c) => c.includes("ULTIMA ENTRADA"));
-  const idxStatus = cabecalhos.indexOf("STATUS");
+    const cabecalho = separarLinha(linhas[0]).map((c) => c.toUpperCase());
+    const idxItem = cabecalho.indexOf("ITEM") >= 0 ? cabecalho.indexOf("ITEM") : 0;
+    const idxQtd = cabecalho.indexOf("QTD") >= 0 ? cabecalho.indexOf("QTD") : 1;
+    const idxObs = cabecalho.indexOf("OBS");
 
-  return linhas
-    .slice(1)
-    .map(separarLinha)
-    .filter((col) => col[idxItem])
-    .map((col) => {
-      const qtdNum = Number(String(col[idxQtd] || "0").replace(",", "."));
-      const statusBruto = idxStatus >= 0 ? col[idxStatus] : "";
-      return {
-        item: col[idxItem],
-        qtd: Number.isNaN(qtdNum) ? 0 : qtdNum,
-        ultimaSaida: idxUltSaida >= 0 && col[idxUltSaida] ? col[idxUltSaida] : "-",
-        ultimaEntrada: idxUltEntrada >= 0 && col[idxUltEntrada] ? col[idxUltEntrada] : "-",
-        statusRaw: statusBruto || normalizarStatus("", qtdNum),
-        statusCategoria: normalizarStatus(statusBruto, qtdNum)
-      };
-    });
-}
+    const limiteBaixo = Number(cfg.LIMITE_ESTOQUE_BAIXO ?? 5);
 
-async function carregarEstoque() {
-  if (!cfg.SHEET_CSV_URL) {
-    estado.itens = DADOS_EXEMPLO.map((d) => ({
-      ...d,
-      statusRaw: d.status,
-      statusCategoria: normalizarStatus(d.status, d.qtd)
-    }));
-    renderizarTudo();
-    return;
+    return linhas
+      .slice(1)
+      .map((colsRaw) => {
+        const cols = separarLinha(colsRaw);
+        const item = (cols[idxItem] || "").trim();
+        if (!item) return null;
+
+        const qtdNum = Number(String(cols[idxQtd] || "0").replace(",", ".")) || 0;
+        const obs = idxObs >= 0 ? (cols[idxObs] || "").trim() : "";
+
+        let status = "OK";
+        if (qtdNum <= 0) status = "ZERADO";
+        else if (qtdNum <= limiteBaixo) status = "BAIXO";
+
+        const nomeUpper = item.toUpperCase();
+        const ehUni = (cfg.PALAVRAS_UNIFORME || []).some((p) => nomeUpper.includes(p.toUpperCase()));
+        const ehEpi = (cfg.PALAVRAS_EPI || []).some((p) => nomeUpper.includes(p.toUpperCase()));
+
+        let categoria = "OUTROS";
+        if (ehEpi && !ehUni) categoria = "EPI";
+        else if (ehUni && !ehEpi) categoria = "UNIFORME";
+        else if (ehEpi) categoria = "EPI";
+        else if (ehUni) categoria = "UNIFORME";
+
+        return { item, qtd: qtdNum, obs, status, categoria, ehEpi, ehUni };
+      })
+      .filter(Boolean);
   }
 
-  try {
-    const urlSemCache = `${cfg.SHEET_CSV_URL}${cfg.SHEET_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
-    const resp = await fetch(urlSemCache);
-    const csv = await resp.text();
-    estado.itens = parseCSV(csv);
-    renderizarTudo();
-  } catch (erro) {
-    console.error("Erro ao carregar planilha:", erro);
-  }
-}
+  function renderizarResumo() {
+    const total = estado.itens.length;
+    const ok = estado.itens.filter((i) => i.status === "OK").length;
+    const baixo = estado.itens.filter((i) => i.status === "BAIXO").length;
+    const zerado = estado.itens.filter((i) => i.status === "ZERADO").length;
 
-function renderizarResumo() {
-  const totalItens = estado.itens.length;
-  const totalUnidades = estado.itens.reduce((acc, i) => acc + i.qtd, 0);
-  const baixos = estado.itens.filter((i) => i.statusCategoria === "BAIXO").length;
-  const zerados = estado.itens.filter((i) => i.statusCategoria === "ZERADO").length;
-
-  document.getElementById("resumoCards").innerHTML = `
-    <div class="resumo-card">
-      <div class="resumo-label">Itens Cadastrados</div>
-      <div class="resumo-valor">${totalItens}</div>
-    </div>
-    <div class="resumo-card">
-      <div class="resumo-label">Unidades em Estoque</div>
-      <div class="resumo-valor">${totalUnidades}</div>
-    </div>
-    <div class="resumo-card">
-      <div class="resumo-label">Estoque Baixo</div>
-      <div class="resumo-valor">${baixos}</div>
-    </div>
-    <div class="resumo-card">
-      <div class="resumo-label">Zerados / Críticos</div>
-      <div class="resumo-valor">${zerados}</div>
-    </div>
-  `;
-}
-
-function abrirModal(titulo, htmlInterno) {
-  document.getElementById("modalTitulo").textContent = titulo;
-  document.getElementById("modalConteudo").innerHTML = htmlInterno;
-  document.getElementById("modalMidia").classList.remove("oculto");
-}
-
-function renderizarItens() {
-  const grade = document.getElementById("gradeItens");
-  const filtrados = estado.itens.filter((item) => {
-    const bateBusca = item.item.toLowerCase().includes(estado.busca.toLowerCase());
-    const bateStatus = estado.status === "TODOS" || item.statusCategoria === estado.status;
-    return bateBusca && bateStatus;
-  });
-
-  if (!filtrados.length) {
-    grade.innerHTML = `<p>Nenhum item encontrado com esses filtros.</p>`;
-    return;
-  }
-
-  grade.innerHTML = "";
-  const mapaMidia = cfg.MIDIA_POR_ITEM || {};
-
-  filtrados.forEach((item) => {
-    const midia = mapaMidia[item.item.toUpperCase()] || mapaMidia[item.item] || {};
-    const classeBadge =
-      item.statusCategoria === "ZERADO"
-        ? "zerado"
-        : item.statusCategoria === "BAIXO"
-        ? "baixo"
-        : "ok";
-
-    const msgItem = `Olá! Preciso abrir um chamado sobre o item: ${item.item} (Saldo atual: ${item.qtd}).`;
-    const linkZapItem = montarLinkWhatsApp(msgItem);
-
-    const card = document.createElement("article");
-    card.className = "card-item";
-    card.innerHTML = `
-      <div>
-        <div class="card-topo">
-          <h3 class="item-nome">${item.item}</h3>
-          <span class="badge ${classeBadge}">${item.statusRaw}</span>
-        </div>
-        <div class="qtd-destaque">${item.qtd}</div>
-        <div class="qtd-legenda">unidades disponíveis</div>
-      </div>
-
-      <div class="datas-info">
-        <div>Última entrada: <strong>${item.ultimaEntrada}</strong></div>
-        <div>Última saída: <strong>${item.ultimaSaida}</strong></div>
-      </div>
-
-      <div class="card-acoes">
-        ${midia.imagem ? `<button class="btn-mini btn-foto" type="button">Foto</button>` : ""}
-        ${midia.video ? `<button class="btn-mini btn-video" type="button">Vídeo</button>` : ""}
-        ${midia.link ? `<a class="btn-mini" href="${midia.link}" target="_blank" rel="noopener">Link</a>` : ""}
-        <a class="btn-mini zap" href="${linkZapItem}" target="_blank" rel="noopener">Chamado</a>
-      </div>
+    document.getElementById("resumoCards").innerHTML = `
+      <div class="card-resumo"><span>TOTAL DE ITENS</span><strong>${total}</strong></div>
+      <div class="card-resumo"><span>ESTOQUE OK</span><strong>${ok}</strong></div>
+      <div class="card-resumo"><span>ESTOQUE BAIXO</span><strong>${baixo}</strong></div>
+      <div class="card-resumo"><span>ZERADO / CRÍTICO</span><strong>${zerado}</strong></div>
     `;
+  }
 
-    if (midia.imagem) {
-      card.querySelector(".btn-foto").addEventListener("click", () => {
-        abrirModal(item.item, `<img src="${midia.imagem}" alt="${item.item}" />`);
-      });
+  function abrirModalMidia(itemObj) {
+    const midia = (cfg.MIDIA_POR_ITEM || {})[itemObj.item.toUpperCase()] || (cfg.MIDIA_POR_ITEM || {})[itemObj.item];
+    const modal = document.getElementById("modalMidia");
+    const titulo = document.getElementById("modalTitulo");
+    const conteudo = document.getElementById("modalConteudo");
+
+    titulo.textContent = itemObj.item;
+    let html = "";
+    if (midia && midia.imagem) {
+      html += `<img src="${midia.imagem}" alt="${itemObj.item}" style="max-width:100%;border-radius:10px;margin-bottom:10px;" />`;
+    }
+    if (midia && midia.video) {
+      html += `<video src="${midia.video}" controls style="max-width:100%;border-radius:10px;margin-bottom:10px;"></video>`;
+    }
+    if (midia && midia.link) {
+      html += `<p><a href="${midia.link}" target="_blank" rel="noopener">Abrir referência externa</a></p>`;
+    }
+    if (!html) {
+      html = `<p>Nenhuma mídia cadastrada para este item no momento.</p>`;
     }
 
-    if (midia.video) {
-      card.querySelector(".btn-video").addEventListener("click", () => {
-        abrirModal(
-          `${item.item} — Vídeo`,
-          `<video src="${midia.video}" controls autoplay playsinline></video>`
-        );
-      });
+    conteudo.innerHTML = html;
+    modal.classList.remove("oculto");
+  }
+
+  function renderizarGrade() {
+    const grade = document.getElementById("gradeItens");
+    const filtrados = estado.itens.filter((it) => {
+      const bateBusca = !estado.busca || it.item.toUpperCase().includes(estado.busca);
+      const bateStatus = estado.status === "TODOS" || it.status === estado.status;
+
+      let bateCat = true;
+      if (estado.categoria === "EPI") {
+        bateCat = it.ehEpi || (!it.ehEpi && !it.ehUni);
+      } else if (estado.categoria === "UNIFORME") {
+        bateCat = it.ehUni || (!it.ehEpi && !it.ehUni);
+      }
+
+      return bateBusca && bateStatus && bateCat;
+    });
+
+    if (!filtrados.length) {
+      grade.innerHTML = `<p style="color:var(--texto-suave);">Nenhum item encontrado com os filtros selecionados.</p>`;
+      return;
     }
 
-    grade.appendChild(card);
+    const meta = Math.max(1, Number(cfg.META_ESTOQUE_NORMAL || 25));
+    grade.innerHTML = "";
+
+    filtrados.forEach((it) => {
+      const pct = Math.min(100, Math.max(0, Math.round((it.qtd / meta) * 100)));
+      const corBarra =
+        it.status === "ZERADO" ? "#dc2626" : it.status === "BAIXO" ? "#d97706" : "#16a34a";
+
+      const badgeTexto =
+        it.status === "ZERADO" ? "ZERADO" : it.status === "BAIXO" ? "BAIXO" : "OK";
+
+      const catLabel = it.categoria === "EPI" ? "EPI" : it.categoria === "UNIFORME" ? "UNIFORME" : "MATERIAL";
+      const temMidia = Boolean(
+        (cfg.MIDIA_POR_ITEM || {})[it.item.toUpperCase()] || (cfg.MIDIA_POR_ITEM || {})[it.item]
+      );
+
+      const card = document.createElement("article");
+      card.className = "card-item";
+      card.innerHTML = `
+        <div class="card-topo">
+          <span class="badge-cat">${catLabel}</span>
+          <span class="badge-status status-${it.status.toLowerCase()}">${badgeTexto}</span>
+        </div>
+        <h3 class="card-titulo">${it.item}</h3>
+        <div class="card-qtd">Saldo: <strong>${it.qtd}</strong></div>
+        <div class="barra-estoque">
+          <div class="barra-estoque-preenchido" style="width:${pct}%;background:${corBarra};"></div>
+        </div>
+        ${it.obs ? `<p class="card-obs">${it.obs}</p>` : ""}
+        <div class="card-acoes">
+          ${temMidia ? `<button type="button" class="btn-secundario btn-ver-midia">Ver Foto/Mídia</button>` : ""}
+          <button type="button" class="btn-solicitar-card">Solicitar item</button>
+        </div>
+      `;
+
+      const btnMidia = card.querySelector(".btn-ver-midia");
+      if (btnMidia) {
+        btnMidia.addEventListener("click", () => abrirModalMidia(it));
+      }
+
+      card.querySelector(".btn-solicitar-card").addEventListener("click", () => {
+        if (typeof window.abrirChamadoComItem === "function") {
+          window.abrirChamadoComItem(it);
+        }
+      });
+
+      grade.appendChild(card);
+    });
+  }
+
+  async function carregarEstoque() {
+    if (!cfg.SHEET_CSV_URL) return;
+    try {
+      const url = `${cfg.SHEET_CSV_URL}${cfg.SHEET_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+      const resp = await fetch(url);
+      const csv = await resp.text();
+      estado.itens = parseCSV(csv);
+      renderizarResumo();
+      renderizarGrade();
+    } catch (err) {
+      console.error("Erro ao carregar estoque:", err);
+    }
+  }
+
+  document.getElementById("fecharModal").addEventListener("click", () => {
+    document.getElementById("modalMidia").classList.add("oculto");
   });
-}
 
-function renderizarTudo() {
-  renderizarResumo();
-  renderizarItens();
-}
-
-function configurarEventos() {
   document.getElementById("campoBusca").addEventListener("input", (e) => {
-    estado.busca = e.target.value;
-    renderizarItens();
+    estado.busca = e.target.value.trim().toUpperCase();
+    renderizarGrade();
   });
 
-  document.querySelectorAll(".filtro-btn").forEach((btn) => {
+  document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".filtro-btn").forEach((b) => b.classList.remove("ativo"));
+      document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((b) => b.classList.remove("ativo"));
+      btn.classList.add("ativo");
+      estado.categoria = btn.dataset.categoria;
+      renderizarGrade();
+    });
+  });
+
+  document.querySelectorAll("#filtrosStatus .filtro-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#filtrosStatus .filtro-btn").forEach((b) => b.classList.remove("ativo"));
       btn.classList.add("ativo");
       estado.status = btn.dataset.status;
-      renderizarItens();
+      renderizarGrade();
     });
   });
 
   document.getElementById("btnAtualizar").addEventListener("click", carregarEstoque);
 
-  document.getElementById("fecharModal").addEventListener("click", () => {
-    document.getElementById("modalMidia").classList.add("oculto");
-    document.getElementById("modalConteudo").innerHTML = "";
-  });
-}
-
-renderizarCabecalho();
-configurarEventos();
-carregarEstoque();
+  carregarEstoque();
+})();
