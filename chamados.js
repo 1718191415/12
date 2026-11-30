@@ -5,7 +5,6 @@
   let itensSelecionados = [];
   let ultimoResumoWhatsApp = "";
 
-  // Parser CSV idêntico ao app.js (lida com aspas, vírgulas e quebras de linha)
   function parseCSVSimples(textoCSV) {
     const linhas = textoCSV.trim().split(/\r?\n/);
     if (linhas.length < 2) return [];
@@ -32,7 +31,6 @@
     return linhas.map(separarLinha);
   }
 
-  // 1. Carrega a coluna G da aba UMF
   async function carregarUmfs() {
     if (!cfg.UMF_CSV_URL) return;
     try {
@@ -44,7 +42,7 @@
 
       const cabecalho = tabela[0].map((c) => c.toUpperCase());
       let idxUmf = cabecalho.indexOf("UMF");
-      if (idxUmf === -1) idxUmf = 6; // Coluna G
+      if (idxUmf === -1) idxUmf = 6;
 
       listaUmfs = tabela
         .slice(1)
@@ -65,7 +63,6 @@
     }
   }
 
-  // 2. Carrega os itens direto da aba ESTOQUE para garantir que nunca fique vazio
   async function carregarItensParaChamado() {
     if (window.estado && Array.isArray(window.estado.itens) && window.estado.itens.length > 0) {
       itensEstoqueCache = window.estado.itens;
@@ -84,8 +81,8 @@
       const cabecalho = tabela[0].map((c) => c.toUpperCase());
       let idxItem = cabecalho.indexOf("ITEM");
       let idxQtd = cabecalho.indexOf("QTD");
-      if (idxItem === -1) idxItem = 0; // Coluna A como fallback
-      if (idxQtd === -1) idxQtd = 1;   // Coluna B como fallback
+      if (idxItem === -1) idxItem = 0;
+      if (idxQtd === -1) idxQtd = 1;
 
       itensEstoqueCache = tabela
         .slice(1)
@@ -102,8 +99,7 @@
     }
   }
 
-  // 3. Preenche o select filtrando por EPI ou UNIFORME
-  async function atualizarSelectItensPorTipo(tipo) {
+  async function atualizarSelectItensPorTipo(tipo, itemPreSelecionado = "") {
     const select = document.getElementById("selectItemEstoque");
     select.innerHTML = `<option value="">Carregando itens...</option>`;
 
@@ -128,13 +124,15 @@
       return true;
     });
 
-    // Se o filtro específico não retornar nada, mostra todos para não travar o usuário
     const listaFinal = filtrados.length > 0 ? filtrados : todosItens;
 
     listaFinal.forEach((it) => {
       const opt = document.createElement("option");
       opt.value = it.item;
       opt.textContent = `${it.item} (Saldo: ${it.qtd})`;
+      if (itemPreSelecionado && it.item.toUpperCase() === itemPreSelecionado.toUpperCase()) {
+        opt.selected = true;
+      }
       select.appendChild(opt);
     });
   }
@@ -165,6 +163,61 @@
     renderizarItensSelecionados();
   }
 
+  // Abre o modal já sugerindo o tipo e o item clicado em um card
+  window.abrirChamadoComItem = async function (itemObj) {
+    document.getElementById("modalConsultarChamado").classList.add("oculto");
+    resetarFormularioChamado();
+
+    const tipoSugerido = itemObj.categoria === "UNIFORME" ? "UNIFORME" : "EPI";
+    const selectTipo = document.getElementById("selectTipo");
+    selectTipo.value = tipoSugerido;
+
+    document.getElementById("blocoItensChamado").classList.remove("oculto");
+    await atualizarSelectItensPorTipo(tipoSugerido, itemObj.item);
+
+    document.getElementById("modalAbrirChamado").classList.remove("oculto");
+  };
+
+  async function carregarRadarRecentes() {
+    const box = document.getElementById("radarLista");
+    if (!box || !cfg.CHAMADOS_API_URL) return;
+
+    try {
+      const url = `${cfg.CHAMADOS_API_URL}?acao=recentes&_t=${Date.now()}`;
+      const resp = await fetch(url);
+      const dados = await resp.json();
+
+      if (!dados.ok || !Array.isArray(dados.chamados) || !dados.chamados.length) {
+        box.innerHTML = `<p class="radar-vazio">Nenhuma movimentação recente para exibir no momento.</p>`;
+        return;
+      }
+
+      box.innerHTML = "";
+      dados.chamados.slice(0, 6).forEach((c) => {
+        const card = document.createElement("div");
+        card.className = "radar-card";
+        card.title = "Clique para consultar este protocolo";
+        card.innerHTML = `
+          <div class="radar-card-topo">
+            <span class="radar-proto">${c.protocolo}</span>
+            <span class="status-pill">${c.status || "PENDENTE"}</span>
+          </div>
+          <div class="radar-umf">${c.umf || "UMF"} • ${c.tipo || ""}</div>
+          <div class="radar-meta">${c.dataHora || ""}</div>
+        `;
+        card.addEventListener("click", () => {
+          document.getElementById("modalAbrirChamado").classList.add("oculto");
+          document.getElementById("inputProtocoloConsulta").value = c.protocolo;
+          document.getElementById("modalConsultarChamado").classList.remove("oculto");
+          document.getElementById("formConsultaProtocolo").dispatchEvent(new Event("submit"));
+        });
+        box.appendChild(card);
+      });
+    } catch (_) {
+      box.innerHTML = `<p class="radar-vazio">Use "Consultar Chamado" no topo para acompanhar qualquer protocolo.</p>`;
+    }
+  }
+
   document.querySelectorAll(".texto-maiusculo").forEach((campo) => {
     campo.addEventListener("input", () => {
       campo.value = campo.value.toUpperCase();
@@ -172,6 +225,7 @@
   });
 
   document.getElementById("btnAbrirChamado").addEventListener("click", () => {
+    document.getElementById("modalConsultarChamado").classList.add("oculto");
     resetarFormularioChamado();
     carregarItensParaChamado();
     document.getElementById("modalAbrirChamado").classList.remove("oculto");
@@ -182,6 +236,7 @@
   });
 
   document.getElementById("btnConsultarChamado").addEventListener("click", () => {
+    document.getElementById("modalAbrirChamado").classList.add("oculto");
     document.getElementById("resultadoConsulta").innerHTML = "";
     document.getElementById("inputProtocoloConsulta").value = "";
     document.getElementById("modalConsultarChamado").classList.remove("oculto");
@@ -267,7 +322,7 @@
         throw new Error(dados.erro || "Falha ao registrar chamado.");
       }
 
-     document.getElementById("numeroProtocoloGerado").textContent = dados.protocolo;
+      document.getElementById("numeroProtocoloGerado").textContent = dados.protocolo;
 
       ultimoResumoWhatsApp =
         `*CHAMADO SOLICITADO*\n` +
@@ -279,15 +334,15 @@
         `Função: *${funcao}*\n` +
         `Itens: *${itensTexto}*`;
 
-      // Prepara o link do WhatsApp já com o texto preenchido (basta escolher o grupo CHAMADOS e enviar)
       const btnZapPronto = document.getElementById("btnEnviarZapPronto");
       if (btnZapPronto) {
-      const numDestino = (cfg.WHATSAPP_NUMERO || "").replace(/\D/g, "");
-btnZapPronto.href = `https://wa.me/${numDestino}?text=${encodeURIComponent(ultimoResumoWhatsApp)}`;
+        const numDestino = (cfg.WHATSAPP_NUMERO || "").replace(/\D/g, "");
+        btnZapPronto.href = `https://wa.me/${numDestino}?text=${encodeURIComponent(ultimoResumoWhatsApp)}`;
       }
 
       document.getElementById("formChamado").classList.add("oculto");
       document.getElementById("resultadoChamado").classList.remove("oculto");
+      carregarRadarRecentes();
     } catch (err) {
       alert("Erro ao finalizar chamado: " + err.message);
     } finally {
@@ -296,24 +351,6 @@ btnZapPronto.href = `https://wa.me/${numDestino}?text=${encodeURIComponent(ultim
     }
   });
 
-  // Botão alternativo: copia o texto e abre direto o convite do grupo CHAMADOS
-  const btnGrupo = document.getElementById("btnAbrirGrupoChamados");
-  if (btnGrupo) {
-    btnGrupo.addEventListener("click", async () => {
-      try {
-        if (ultimoResumoWhatsApp) {
-          await navigator.clipboard.writeText(ultimoResumoWhatsApp);
-        }
-      } catch (_) {}
-
-      const linkGrupo = cfg.WHATSAPP_GRUPO_CHAMADOS_URL;
-      if (linkGrupo && !linkGrupo.includes("COLE_AQUI")) {
-        window.open(linkGrupo, "_blank", "noopener");
-      }
-    });
-  }
-
-  // Botão Fechar Janela após gerar o protocolo
   const btnFecharJanela = document.getElementById("btnFecharJanelaChamado");
   if (btnFecharJanela) {
     btnFecharJanela.addEventListener("click", () => {
@@ -356,6 +393,12 @@ btnZapPronto.href = `https://wa.me/${numDestino}?text=${encodeURIComponent(ultim
     }
   });
 
+  const btnAtualizarRadar = document.getElementById("btnAtualizarRadar");
+  if (btnAtualizarRadar) {
+    btnAtualizarRadar.addEventListener("click", carregarRadarRecentes);
+  }
+
   carregarUmfs();
   carregarItensParaChamado();
+  carregarRadarRecentes();
 })();
