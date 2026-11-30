@@ -145,6 +145,7 @@
       </form>
 
       <!-- Tela de confirmação após finalizar -->
+      <!-- Tela de confirmação após finalizar -->
       <div id="resultadoChamado" class="resultado-box oculto">
         <div class="protocolo-destaque">
           <span>PROTOCOLO GERADO</span>
@@ -152,17 +153,23 @@
         </div>
         <p class="msg-sucesso">Seu chamado foi solicitado, aguarde até ser atendido(a).</p>
         <p class="dica-zap">
-          Clique no botão abaixo para copiar o resumo do pedido e abrir o grupo <strong>CHAMADOS</strong> no WhatsApp para colar e enviar:
+          Toque em <strong>Enviar no WhatsApp</strong>, selecione o grupo <strong>CHAMADOS</strong> e aperte enviar (o texto já vai pronto):
         </p>
         <div class="acoes-pos-chamado">
-          <button type="button" id="btnCopiarEAbriGrupo" class="btn-whatsapp">
-            Copiar Resumo e Ir para Grupo CHAMADOS
+          <a id="btnEnviarZapPronto" class="btn-whatsapp" href="#" target="_blank" rel="noopener">
+            Enviar no WhatsApp
+          </a>
+          <button type="button" id="btnAbrirGrupoChamados" class="btn-secundario">
+            Abrir Grupo (Texto Copiado)
           </button>
-          <button type="button" id="btnNovoChamado" class="btn-secundario">Abrir outro chamado</button>
+          <button type="button" id="btnNovoChamado" class="btn-secundario">
+            Novo Chamado
+          </button>
+          <button type="button" id="btnFecharJanelaChamado" class="btn-secundario">
+            Fechar Janela
+          </button>
         </div>
       </div>
-    </div>
-  </div>
 
   <!-- Modal: CONSULTAR CHAMADO -->
   <div id="modalConsultarChamado" class="modal oculto" aria-hidden="true">
