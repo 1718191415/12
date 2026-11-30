@@ -34,4 +34,3 @@ window.ESTOQUE_CONFIG = {
     }
   }
 };
-test 
