@@ -1,284 +1,330 @@
 (function () {
   const cfg = window.ESTOQUE_CONFIG || {};
 
-  const logoImg = document.getElementById("logoEmpresa");
-  if (logoImg) {
-    logoImg.addEventListener("load", () => logoImg.classList.remove("oculto"));
-    logoImg.addEventListener("error", () => logoImg.classList.add("oculto"));
-  }
-  
-  const estado = (window.estado = {
+  const estado = {
     itens: [],
+    umfs: [],
     busca: "",
     categoria: "TODOS",
     status: "TODOS",
-    erroCarregamento: ""
-  });
+    carregando: false,
+    erro: ""
+  };
 
-  const textoAviso = document.getElementById("textoAvisoOperacao");
-  if (textoAviso && cfg.AVISO_OPERACAO) {
-    textoAviso.textContent = cfg.AVISO_OPERACAO;
+  function configurarLogo(idImg) {
+    const img = document.getElementById(idImg);
+    if (!img) return;
+    if (img.complete && img.naturalWidth > 0) {
+      img.classList.remove("oculto");
+    }
+    img.addEventListener("load", () => img.classList.remove("oculto"));
+    img.addEventListener("error", () => img.classList.add("oculto"));
+  }
+  configurarLogo("logoEsquerda");
+  configurarLogo("logoDireita");
+
+  const btnZap = document.getElementById("btnWhatsappGeral");
+  if (btnZap && cfg.WHATSAPP_NUMERO) {
+    const msg = encodeURIComponent(cfg.MENSAGEM_WHATSAPP_PADRAO || "Olá! Gostaria de falar sobre o estoque.");
+    btnZap.href = `https://wa.me/${cfg.WHATSAPP_NUMERO}?text=${msg}`;
   }
 
-  const btnZapGeral = document.getElementById("btnWhatsappGeral");
-  if (btnZapGeral) {
-    const num = (cfg.WHATSAPP_NUMERO || "").replace(/\D/g, "");
-    const msg = encodeURIComponent(
-      cfg.WHATSAPP_MENSAGEM_PADRAO || "Olá! Gostaria de falar sobre o estoque."
-    );
-    btnZapGeral.href = `https://wa.me/${num}?text=${msg}`;
+  const avisoEl = document.getElementById("textoAvisoOperacao");
+  if (avisoEl && cfg.TEXTO_AVISO_OPERACAO) {
+    avisoEl.textContent = cfg.TEXTO_AVISO_OPERACAO;
   }
 
-  function atualizarDataHoraPainel() {
-    const el = document.getElementById("ultimaAtualizacao");
-    if (!el) return;
-    el.textContent = new Date().toLocaleString("pt-BR");
-  }
+  function parseCSV(texto) {
+    const linhas = [];
+    let atual = [];
+    let valor = "";
+    let entreAspas = false;
 
-  function resetarBotoesFiltroVisuais() {
-    document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((b) => {
-      b.classList.toggle("ativo", b.dataset.categoria === estado.categoria);
-    });
-    document.querySelectorAll("#filtrosStatus .filtro-btn").forEach((b) => {
-      b.classList.toggle("ativo", b.dataset.status === estado.status);
-    });
-  }
+    for (let i = 0; i < texto.length; i++) {
+      const ch = texto[i];
+      const prox = texto[i + 1];
 
-  function detectarSeparador(linha) {
-    const virgulas = (linha.match(/,/g) || []).length;
-    const pontoVirgula = (linha.match(/;/g) || []).length;
-    return pontoVirgula > virgulas ? ";" : ",";
-  }
-
-  function separarLinhaCSV(linha, sep) {
-    const res = [];
-    let atual = "";
-    let aspas = false;
-    for (let i = 0; i < linha.length; i++) {
-      const ch = linha[i];
       if (ch === '"') {
-        if (aspas && linha[i + 1] === '"') {
-          atual += '"';
+        if (entreAspas && prox === '"') {
+          valor += '"';
           i++;
         } else {
-          aspas = !aspas;
+          entreAspas = !entreAspas;
         }
-      } else if (ch === sep && !aspas) {
-        res.push(atual.trim());
-        atual = "";
+      } else if (ch === "," && !entreAspas) {
+        atual.push(valor.trim());
+        valor = "";
+      } else if ((ch === "\n" || ch === "\r") && !entreAspas) {
+        if (ch === "\r" && prox === "\n") i++;
+        atual.push(valor.trim());
+        if (atual.some((c) => c !== "")) linhas.push(atual);
+        atual = [];
+        valor = "";
       } else {
-        atual += ch;
+        valor += ch;
       }
     }
-    res.push(atual.trim());
-    return res;
+
+    if (valor.length > 0 || atual.length > 0) {
+      atual.push(valor.trim());
+      if (atual.some((c) => c !== "")) linhas.push(atual);
+    }
+
+    if (!linhas.length) return [];
+    const cabecalhos = linhas[0].map((h) => h.toLowerCase().trim());
+
+    return linhas.slice(1).map((linha) => {
+      const obj = {};
+      cabecalhos.forEach((col, idx) => {
+        obj[col] = linha[idx] !== undefined ? linha[idx] : "";
+      });
+      return obj;
+    });
   }
 
-  function parseCSV(textoCSV) {
-    if (!textoCSV) return [];
-    const limpo = String(textoCSV).replace(/^\uFEFF/, "").trim();
-    if (!limpo || limpo.startsWith("<!DOCTYPE") || limpo.startsWith("<html")) return [];
+  function normalizarCategoria(catRaw) {
+    const c = String(catRaw || "").toUpperCase().trim();
+    if (c.includes("UNIF")) return "UNIFORME";
+    return "EPI";
+  }
 
-    const linhas = limpo.split(/\r?\n/).filter((l) => l.trim() !== "");
-    if (linhas.length < 2) return [];
+  function calcularStatus(qtd, minAlerta) {
+    if (qtd <= 0) return "ZERADO";
+    if (qtd <= minAlerta) return "BAIXO";
+    return "OK";
+  }
 
-    const sep = detectarSeparador(linhas[0]);
-    const cabecalho = separarLinhaCSV(linhas[0], sep).map((c) => c.toUpperCase());
+  function formatarStatus(status) {
+    if (status === "ZERADO") return { texto: "ZERADO", classe: "status-zerado", cardClasse: "card-status-zerado" };
+    if (status === "BAIXO") return { texto: "BAIXO", classe: "status-baixo", cardClasse: "card-status-baixo" };
+    return { texto: "OK", classe: "status-ok", cardClasse: "card-status-ok" };
+  }
 
-    let idxItem = cabecalho.findIndex((c) =>
-      ["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO", "NOME"].includes(c)
-    );
-    let idxQtd = cabecalho.findIndex((c) =>
-      ["QTD", "QUANTIDADE", "SALDO", "QTDE", "ESTOQUE", "TOTAL"].includes(c)
-    );
+  async function carregarDados() {
+    estado.carregando = true;
+    estado.erro = "";
+    renderizarTudo();
 
-    if (idxItem === -1) idxItem = 0;
-    if (idxQtd === -1) idxQtd = cabecalho.length > 1 ? 1 : 0;
+    try {
+      const sepEstoque = cfg.SHEET_CSV_URL.includes("?") ? "&" : "?";
+      const urlEstoque = `${cfg.SHEET_CSV_URL}${sepEstoque}_t=${Date.now()}`;
+      const respEstoque = await fetch(urlEstoque);
+      if (!respEstoque.ok) throw new Error("Falha ao carregar planilha de estoque.");
+      const csvEstoque = await respEstoque.text();
+      const linhasEstoque = parseCSV(csvEstoque);
 
-    const limiteBaixo = Number(cfg.LIMITE_ESTOQUE_BAIXO ?? 5);
+      const limiteBaixo = Number(cfg.ESTOQUE_BAIXO_LIMITE ?? 5);
 
-    return linhas
-      .slice(1)
-      .map((colsRaw) => {
-        const cols = separarLinhaCSV(colsRaw, sep);
-        const item = (cols[idxItem] || "").trim();
-        if (!item) return null;
+      estado.itens = linhasEstoque
+        .map((row) => {
+          const nome = String(row.item || row.nome || row.produto || "").trim();
+          if (!nome) return null;
+          const qtdNum = Number(String(row.quantidade ?? row.qtd ?? 0).replace(",", "."));
+          const quantidade = Number.isFinite(qtdNum) ? Math.max(0, Math.floor(qtdNum)) : 0;
+          const minRaw = Number(String(row.minimo ?? row.min ?? limiteBaixo).replace(",", "."));
+          const minimo = Number.isFinite(minRaw) && minRaw > 0 ? minRaw : limiteBaixo;
+          const categoria = normalizarCategoria(row.categoria || row.tipo || "");
+          const status = calcularStatus(quantidade, minimo);
 
-        const cabUpper = item.toUpperCase();
-        if (["ITEM", "MATERIAL", "PRODUTO", "DESCRICAO", "DESCRIÇÃO"].includes(cabUpper)) {
-          return null;
+          return {
+            nome,
+            quantidade,
+            categoria,
+            status
+          };
+        })
+        .filter(Boolean);
+
+      window.ESTOQUE_DADOS = {
+        itens: estado.itens,
+        umfs: estado.umfs
+      };
+
+      if (cfg.UMF_CSV_URL) {
+        try {
+          const sepUmf = cfg.UMF_CSV_URL.includes("?") ? "&" : "?";
+          const urlUmf = `${cfg.UMF_CSV_URL}${sepUmf}_t=${Date.now()}`;
+          const respUmf = await fetch(urlUmf);
+          if (respUmf.ok) {
+            const csvUmf = await respUmf.text();
+            const linhasUmf = parseCSV(csvUmf);
+            estado.umfs = linhasUmf
+              .map((r) => String(r.umf || r.unidade || r.nome || Object.values(r)[0] || "").trim())
+              .filter(Boolean);
+            window.ESTOQUE_DADOS.umfs = estado.umfs;
+            popularDatalistUmfs(estado.umfs);
+          }
+        } catch (_) {
+          // Mantém lista atual se falhar
         }
+      }
 
-        const qtdTexto = String(cols[idxQtd] ?? "0")
-          .replace(/\s+/g, "")
-          .replace(/[^\d,.-]/g, "")
-          .replace(",", ".");
-        const qtdNum = Number(qtdTexto);
-        const saldo = Number.isFinite(qtdNum) ? qtdNum : 0;
-
-        let status = "OK";
-        if (saldo <= 0) status = "ZERADO";
-        else if (saldo <= limiteBaixo) status = "BAIXO";
-
-        const nomeUpper = item.toUpperCase();
-        const ehUni = (cfg.PALAVRAS_UNIFORME || []).some((p) =>
-          nomeUpper.includes(String(p).toUpperCase())
-        );
-        const ehEpi = (cfg.PALAVRAS_EPI || []).some((p) =>
-          nomeUpper.includes(String(p).toUpperCase())
-        );
-
-        let categoria = "OUTROS";
-        if (ehEpi) categoria = "EPI";
-        else if (ehUni) categoria = "UNIFORME";
-
-        return { item, qtd: saldo, status, categoria, ehEpi, ehUni };
-      })
-      .filter(Boolean);
+      const atualEl = document.getElementById("ultimaAtualizacao");
+      if (atualEl) {
+        atualEl.textContent = new Date().toLocaleString("pt-BR");
+      }
+    } catch (err) {
+      estado.erro = err.message || "Erro ao carregar dados.";
+    } finally {
+      estado.carregando = false;
+      renderizarTudo();
+    }
   }
 
-  function buscarMidiaDoItem(nomeItem) {
-    const mapa = cfg.MIDIA_POR_ITEM || {};
-    if (mapa[nomeItem]) return mapa[nomeItem];
-    const chaveUpper = Object.keys(mapa).find(
-      (k) => k.toUpperCase() === nomeItem.toUpperCase()
-    );
-    return chaveUpper ? mapa[chaveUpper] : null;
+  function popularDatalistUmfs(umfs) {
+    const datalist = document.getElementById("listaUmfs");
+    if (!datalist) return;
+    datalist.innerHTML = "";
+    umfs.forEach((u) => {
+      const opt = document.createElement("option");
+      opt.value = u;
+      datalist.appendChild(opt);
+    });
   }
 
-  function abrirModalFoto(itemObj) {
-    const midia = buscarMidiaDoItem(itemObj.item);
+  function atualizarResumo() {
+    const total = estado.itens.length;
+    const ok = estado.itens.filter((i) => i.status === "OK").length;
+    const baixo = estado.itens.filter((i) => i.status === "BAIXO").length;
+    const zerado = estado.itens.filter((i) => i.status === "ZERADO").length;
+
+    const elTotal = document.getElementById("kpiTotal");
+    const elOk = document.getElementById("kpiOk");
+    const elBaixo = document.getElementById("kpiBaixo");
+    const elZerado = document.getElementById("kpiZerado");
+
+    if (elTotal) elTotal.textContent = total;
+    if (elOk) elOk.textContent = ok;
+    if (elBaixo) elBaixo.textContent = baixo;
+    if (elZerado) elZerado.textContent = zerado;
+
+    document.querySelectorAll(".kpi-card").forEach((card) => {
+      const alvo = card.dataset.filtroRapido;
+      card.classList.toggle("ativo", estado.status === alvo);
+    });
+  }
+
+  function obterItensFiltrados() {
+    return estado.itens.filter((item) => {
+      const bateBusca = !estado.busca || item.nome.toUpperCase().includes(estado.busca);
+      const bateCat = estado.categoria === "TODOS" || item.categoria === estado.categoria;
+      const bateStatus = estado.status === "TODOS" || item.status === estado.status;
+      return bateBusca && bateCat && bateStatus;
+    });
+  }
+
+  function atualizarContador(filtradosCount) {
+    const total = estado.itens.length;
+    const contadorEl = document.getElementById("contadorResultados");
+    const btnLimpar = document.getElementById("btnLimparFiltros");
+
+    if (contadorEl) {
+      contadorEl.textContent = `Exibindo ${filtradosCount} de ${total} ${total === 1 ? "item" : "itens"}`;
+    }
+
+    const temFiltroAtivo = Boolean(estado.busca) || estado.categoria !== "TODOS" || estado.status !== "TODOS";
+    if (btnLimpar) {
+      btnLimpar.classList.toggle("oculto", !temFiltroAtivo);
+    }
+  }
+
+  function abrirModalMidia(item) {
     const modal = document.getElementById("modalMidia");
     const titulo = document.getElementById("modalTitulo");
     const conteudo = document.getElementById("modalConteudo");
-
     if (!modal || !titulo || !conteudo) return;
-    titulo.textContent = `${itemObj.item} — Qtd: ${itemObj.qtd}`;
 
-    let html = "";
-    if (midia && midia.imagem) {
-      html += `<img src="${midia.imagem}" alt="${itemObj.item}" style="max-width:100%;border-radius:10px;margin-bottom:10px;" />`;
-    }
-    if (midia && midia.video) {
-      html += `<video src="${midia.video}" controls style="max-width:100%;border-radius:10px;margin-bottom:10px;"></video>`;
-    }
-    if (midia && midia.link) {
-      html += `<p><a href="${midia.link}" target="_blank" rel="noopener">Abrir foto/referência</a></p>`;
-    }
-    if (!html) {
-      html = `<p style="color:var(--texto-suave);">Nenhuma foto cadastrada para este item ainda.</p>`;
+    titulo.textContent = `${item.nome} — Qtd: ${item.quantidade}`;
+    conteudo.innerHTML = "";
+
+    const midiaMap = cfg.MIDIA_POR_ITEM || {};
+    const midia = midiaMap[item.nome] || midiaMap[item.nome.toUpperCase()] || {};
+
+    if (midia.imagem) {
+      const img = document.createElement("img");
+      img.src = midia.imagem;
+      img.alt = item.nome;
+      conteudo.appendChild(img);
+    } else {
+      const p = document.createElement("p");
+      p.textContent = "Nenhuma foto cadastrada para este item ainda.";
+      conteudo.appendChild(p);
     }
 
-    conteudo.innerHTML = html;
+    if (midia.link) {
+      const a = document.createElement("a");
+      a.href = midia.link;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = "Abrir referência externa";
+      a.className = "btn-secundario";
+      conteudo.appendChild(a);
+    }
+
     modal.classList.remove("oculto");
+    modal.setAttribute("aria-hidden", "false");
   }
 
   function renderizarGrade() {
     const grade = document.getElementById("gradeItens");
     if (!grade) return;
 
-    if (!estado.itens.length && estado.erroCarregamento) {
-      grade.innerHTML = `<p style="color:#991b1b;font-weight:600;">${estado.erroCarregamento}</p>`;
+    if (estado.carregando && !estado.itens.length) {
+      grade.innerHTML = `<div class="estado-vazio"><strong>Carregando estoque...</strong>Buscando dados da planilha.</div>`;
+      atualizarContador(0);
       return;
     }
 
-    const filtrados = estado.itens.filter((it) => {
-      const bateBusca = !estado.busca || it.item.toUpperCase().includes(estado.busca);
-      const bateStatus = estado.status === "TODOS" || it.status === estado.status;
+    if (estado.erro && !estado.itens.length) {
+      grade.innerHTML = `<div class="estado-vazio"><strong>Não foi possível carregar o estoque</strong>${estado.erro}</div>`;
+      atualizarContador(0);
+      return;
+    }
 
-      let bateCat = true;
-      if (estado.categoria === "EPI") {
-        bateCat = it.ehEpi;
-      } else if (estado.categoria === "UNIFORME") {
-        bateCat = it.ehUni;
-      }
-
-      return bateBusca && bateStatus && bateCat;
-    });
+    const filtrados = obterItensFiltrados();
+    atualizarContador(filtrados.length);
 
     if (!filtrados.length) {
-      grade.innerHTML = `<p style="color:var(--texto-suave);">Nenhum item encontrado com os filtros selecionados.</p>`;
+      grade.innerHTML = `<div class="estado-vazio"><strong>Nenhum item encontrado</strong>Tente ajustar a busca ou limpar os filtros selecionados.</div>`;
       return;
     }
 
     grade.innerHTML = "";
-
-    filtrados.forEach((it) => {
-      const badgeTexto =
-        it.status === "ZERADO" ? "ZERADO" : it.status === "BAIXO" ? "BAIXO" : "OK";
-      const catLabel =
-        it.categoria === "EPI" ? "EPI" : it.categoria === "UNIFORME" ? "UNIFORME" : "ITEM";
-
+    filtrados.forEach((item) => {
+      const st = formatarStatus(item.status);
       const card = document.createElement("article");
-      card.className = "card-item";
+      card.className = `card-item ${st.cardClasse}`;
+
       card.innerHTML = `
         <div class="card-topo">
-          <span class="badge-cat">${catLabel}</span>
-          <span class="badge-status status-${it.status.toLowerCase()}">${badgeTexto}</span>
+          <span class="badge-cat">${item.categoria}</span>
+          <span class="badge-status ${st.classe}">${st.texto}</span>
         </div>
-        <h3 class="card-titulo">${it.item}</h3>
-        <div class="card-qtd">Quantidade: <strong>${it.qtd}</strong></div>
+        <h3 class="card-titulo">${item.nome}</h3>
+        <div class="card-qtd-box">
+          <span class="card-qtd-rotulo">Quantidade</span>
+          <strong class="card-qtd-numero">${item.quantidade}</strong>
+        </div>
         <div class="card-acoes">
-          <button type="button" class="btn-foto-card">Foto</button>
+          <button type="button" class="btn-foto-card">Ver Foto</button>
         </div>
       `;
 
-      card.querySelector(".btn-foto-card").addEventListener("click", () => abrirModalFoto(it));
+      card.querySelector(".btn-foto-card").addEventListener("click", () => abrirModalMidia(item));
       grade.appendChild(card);
     });
   }
 
-  async function buscarCSVComTentativa(urlBase) {
-    const urlComCache = `${urlBase}${urlBase.includes("?") ? "&" : "?"}_t=${Date.now()}`;
-    try {
-      const r1 = await fetch(urlComCache, { cache: "no-store" });
-      if (r1.ok) {
-        const txt1 = await r1.text();
-        if (txt1 && !txt1.trim().startsWith("<!DOCTYPE")) return txt1;
-      }
-    } catch (_) {}
-
-    const r2 = await fetch(urlBase);
-    if (!r2.ok) {
-      throw new Error(`HTTP ${r2.status}`);
-    }
-    return await r2.text();
+  function renderizarTudo() {
+    atualizarResumo();
+    renderizarGrade();
   }
 
-  async function carregarEstoque() {
-    estado.erroCarregamento = "";
-    if (!cfg.SHEET_CSV_URL) {
-      estado.erroCarregamento = "Link da planilha de estoque não configurado em config.js.";
-      atualizarDataHoraPainel();
-      renderizarGrade();
-      return;
-    }
-
-    try {
-      const csv = await buscarCSVComTentativa(cfg.SHEET_CSV_URL);
-      const parsed = parseCSV(csv);
-      if (parsed.length > 0) {
-        estado.itens = parsed;
-      } else if (!estado.itens.length) {
-        estado.erroCarregamento =
-          "Não foi possível ler itens da planilha CSV. Verifique se a aba ESTOQUE está publicada como CSV.";
-      }
-      atualizarDataHoraPainel();
-      renderizarGrade();
-    } catch (err) {
-      console.error("Erro ao carregar estoque:", err);
-      if (!estado.itens.length) {
-        estado.erroCarregamento =
-          "Erro ao buscar dados da planilha de estoque. Tente clicar em 'Atualizar agora'.";
-      }
-      atualizarDataHoraPainel();
-      renderizarGrade();
-    }
+  function sincronizarBotoesStatus() {
+    document.querySelectorAll("#filtrosStatus .filtro-btn").forEach((btn) => {
+      btn.classList.toggle("ativo", btn.dataset.status === estado.status);
+    });
   }
-
-  document.getElementById("fecharModal")?.addEventListener("click", () => {
-    document.getElementById("modalMidia")?.classList.add("oculto");
-  });
 
   document.getElementById("campoBusca")?.addEventListener("input", (e) => {
     estado.busca = e.target.value.trim().toUpperCase();
@@ -287,23 +333,61 @@
 
   document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      estado.categoria = btn.dataset.categoria || "TODOS";
-      resetarBotoesFiltroVisuais();
+      document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((b) => b.classList.remove("ativo"));
+      btn.classList.add("ativo");
+      estado.categoria = btn.dataset.categoria;
       renderizarGrade();
     });
   });
 
   document.querySelectorAll("#filtrosStatus .filtro-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      estado.status = btn.dataset.status || "TODOS";
-      resetarBotoesFiltroVisuais();
-      renderizarGrade();
+      estado.status = btn.dataset.status;
+      sincronizarBotoesStatus();
+      renderizarTudo();
     });
   });
 
-  document.getElementById("btnAtualizar")?.addEventListener("click", carregarEstoque);
+  document.querySelectorAll(".kpi-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      estado.status = card.dataset.filtroRapido || "TODOS";
+      sincronizarBotoesStatus();
+      renderizarTudo();
+    });
+  });
 
-  resetarBotoesFiltroVisuais();
-  atualizarDataHoraPainel();
-  carregarEstoque();
+  document.getElementById("btnLimparFiltros")?.addEventListener("click", () => {
+    estado.busca = "";
+    estado.categoria = "TODOS";
+    estado.status = "TODOS";
+
+    const campoBusca = document.getElementById("campoBusca");
+    if (campoBusca) campoBusca.value = "";
+
+    document.querySelectorAll("#filtrosCategoria .filtro-cat-btn").forEach((b) => {
+      b.classList.toggle("ativo", b.dataset.categoria === "TODOS");
+    });
+    sincronizarBotoesStatus();
+    renderizarTudo();
+  });
+
+  document.getElementById("btnAtualizar")?.addEventListener("click", carregarDados);
+
+  const modalMidia = document.getElementById("modalMidia");
+  document.getElementById("fecharModal")?.addEventListener("click", () => {
+    modalMidia?.classList.add("oculto");
+    modalMidia?.setAttribute("aria-hidden", "true");
+  });
+
+  modalMidia?.addEventListener("click", (e) => {
+    if (e.target === modalMidia) {
+      modalMidia.classList.add("oculto");
+      modalMidia.setAttribute("aria-hidden", "true");
+    }
+  });
+
+  carregarDados();
+  if (cfg.INTERVALO_ATUALIZACAO_MS && cfg.INTERVALO_ATUALIZACAO_MS > 0) {
+    setInterval(carregarDados, cfg.INTERVALO_ATUALIZACAO_MS);
+  }
 })();
