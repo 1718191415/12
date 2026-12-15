@@ -11,10 +11,10 @@
     <div class="topo-conteudo">
       <div class="marca-topo">
         <img
-          id="logoEmpresa"
-          class="logo-empresa oculto"
-          src="logo-amazoncred.png"
-          alt="Logo AmazonCred"
+          id="logoEsquerda"
+          class="logo-empresa logo-icone oculto"
+          src="logo-a.png"
+          alt="Símbolo A"
         />
         <div>
           <span class="selo-marca">AMAZONCRED</span>
@@ -23,18 +23,26 @@
         </div>
       </div>
 
-      <div class="acoes-topo">
-        <button id="btnAbrirChamado" class="btn-topo destaque" type="button">Abrir Chamado</button>
-        <button id="btnConsultarChamado" class="btn-topo" type="button">Consultar Chamado</button>
-        <a id="btnWhatsappGeral" class="btn-whatsapp" href="#" target="_blank" rel="noopener">
-          WhatsApp Chamados
-        </a>
+      <div class="lado-direito-topo">
+        <div class="acoes-topo">
+          <button id="btnAbrirChamado" class="btn-topo destaque" type="button">Abrir Chamado</button>
+          <button id="btnConsultarChamado" class="btn-topo" type="button">Consultar Chamado</button>
+          <a id="btnWhatsappGeral" class="btn-whatsapp" href="#" target="_blank" rel="noopener">
+            WhatsApp Chamados
+          </a>
+        </div>
+        <img
+          id="logoDireita"
+          class="logo-empresa oculto"
+          src="logo-amazoncred.png"
+          alt="Logo AmazonCred"
+        />
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Aviso simples -->
+    <!-- Aviso operacional -->
     <section class="faixa-aviso">
       <span class="aviso-tag">AVISO</span>
       <p id="textoAvisoOperacao">
@@ -42,39 +50,89 @@
       </p>
     </section>
 
-    <!-- Barra de busca + filtros -->
-    <section class="controles">
-      <input
-        type="search"
-        id="campoBusca"
-        class="input-busca"
-        placeholder="Buscar item pelo nome..."
-        aria-label="Buscar item"
-      />
+    <!-- Faixa de Resumo Rápido -->
+    <section class="resumo-estoque" aria-label="Resumo do estoque">
+      <button type="button" class="kpi-card ativo" data-filtro-rapido="TODOS">
+        <span class="kpi-rotulo">TOTAL DE ITENS</span>
+        <strong id="kpiTotal" class="kpi-valor">0</strong>
+        <span class="kpi-legenda">Ver todos os itens</span>
+      </button>
 
-      <div class="filtros-categoria" id="filtrosCategoria">
-        <button class="filtro-cat-btn ativo" data-categoria="TODOS" type="button">Todos</button>
-        <button class="filtro-cat-btn" data-categoria="EPI" type="button">EPIs</button>
-        <button class="filtro-cat-btn" data-categoria="UNIFORME" type="button">Uniformes</button>
-      </div>
+      <button type="button" class="kpi-card kpi-ok" data-filtro-rapido="OK">
+        <span class="kpi-rotulo">ESTOQUE OK</span>
+        <strong id="kpiOk" class="kpi-valor">0</strong>
+        <span class="kpi-legenda">Disponível para uso</span>
+      </button>
 
-      <div class="filtros-status" id="filtrosStatus">
-        <button class="filtro-btn ativo" data-status="TODOS" type="button">Todos Status</button>
-        <button class="filtro-btn" data-status="OK" type="button">OK</button>
-        <button class="filtro-btn" data-status="BAIXO" type="button">Estoque Baixo</button>
-        <button class="filtro-btn" data-status="ZERADO" type="button">Zerado</button>
-      </div>
+      <button type="button" class="kpi-card kpi-baixo" data-filtro-rapido="BAIXO">
+        <span class="kpi-rotulo">ESTOQUE BAIXO</span>
+        <strong id="kpiBaixo" class="kpi-valor">0</strong>
+        <span class="kpi-legenda">Atenção ao saldo</span>
+      </button>
 
-      <button id="btnAtualizar" class="btn-secundario" type="button">Atualizar agora</button>
+      <button type="button" class="kpi-card kpi-zerado" data-filtro-rapido="ZERADO">
+        <span class="kpi-rotulo">ZERADOS</span>
+        <strong id="kpiZerado" class="kpi-valor">0</strong>
+        <span class="kpi-legenda">Sem saldo no momento</span>
+      </button>
     </section>
 
+    <!-- Barra de busca + filtros organizados -->
+    <section class="controles">
+      <div class="linha-controles-topo">
+        <input
+          type="search"
+          id="campoBusca"
+          class="input-busca"
+          placeholder="Buscar item pelo nome (ex: bota, colete, capacete)..."
+          aria-label="Buscar item"
+        />
+        <button id="btnAtualizar" class="btn-secundario" type="button">Atualizar agora</button>
+      </div>
+
+      <div class="linha-controles-filtros">
+        <div class="grupo-filtro">
+          <span class="rotulo-filtro">Categoria:</span>
+          <div class="filtros-categoria" id="filtrosCategoria">
+            <button class="filtro-cat-btn ativo" data-categoria="TODOS" type="button">Todos</button>
+            <button class="filtro-cat-btn" data-categoria="EPI" type="button">EPIs</button>
+            <button class="filtro-cat-btn" data-categoria="UNIFORME" type="button">Uniformes</button>
+          </div>
+        </div>
+
+        <div class="grupo-filtro">
+          <span class="rotulo-filtro">Status:</span>
+          <div class="filtros-status" id="filtrosStatus">
+            <button class="filtro-btn ativo" data-status="TODOS" type="button">Todos Status</button>
+            <button class="filtro-btn" data-status="OK" type="button">OK</button>
+            <button class="filtro-btn" data-status="BAIXO" type="button">Estoque Baixo</button>
+            <button class="filtro-btn" data-status="ZERADO" type="button">Zerado</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Barra de status da consulta -->
     <div class="barra-atualizacao">
+      <div class="contador-resultados">
+        <span id="contadorResultados">Exibindo 0 itens</span>
+        <button id="btnLimparFiltros" class="btn-limpar-filtros oculto" type="button">
+          Limpar filtros
+        </button>
+      </div>
       <span>Última atualização do painel: <strong id="ultimaAtualizacao">Carregando...</strong></span>
     </div>
 
     <!-- Janelas dos itens (quantidade + botão Foto) -->
     <section id="gradeItens" class="grade-itens"></section>
   </main>
+
+  <footer class="rodape-empresa">
+    <div class="rodape-conteudo">
+      <strong>AmazonCred</strong>
+      <span>Painel de Controle de Estoque e Chamados • Consulte o saldo antes de abrir a solicitação</span>
+    </div>
+  </footer>
 
   <!-- 1. Modal de Foto dos Itens -->
   <div id="modalMidia" class="modal oculto" aria-hidden="true">
