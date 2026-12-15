@@ -82,9 +82,17 @@
     });
   }
 
-  function normalizarCategoria(catRaw) {
-    const c = String(catRaw || "").toUpperCase().trim();
-    if (c.includes("UNIF")) return "UNIFORME";
+  // Tudo que começa com "UNIFORME" na frente é UNIFORME; o restante é EPI
+  function detectarCategoriaPorNome(nomeItem) {
+    const limpo = String(nomeItem || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .trim();
+
+    if (/^UNIFORME(\s|[-_]|$)/.test(limpo)) {
+      return "UNIFORME";
+    }
     return "EPI";
   }
 
@@ -123,7 +131,7 @@
           const quantidade = Number.isFinite(qtdNum) ? Math.max(0, Math.floor(qtdNum)) : 0;
           const minRaw = Number(String(row.minimo ?? row.min ?? limiteBaixo).replace(",", "."));
           const minimo = Number.isFinite(minRaw) && minRaw > 0 ? minRaw : limiteBaixo;
-          const categoria = normalizarCategoria(row.categoria || row.tipo || "");
+          const categoria = detectarCategoriaPorNome(nome);
           const status = calcularStatus(quantidade, minimo);
 
           return {
